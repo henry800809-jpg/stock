@@ -1,0 +1,1748 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Investment Terminal — Week of 3/15/2026</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<style>
+  :root {
+    --bg: #0a0c0f;
+    --bg2: #0f1318;
+    --bg3: #141920;
+    --bg4: #1a2130;
+    --border: #1e2a3a;
+    --border2: #253040;
+    --text: #c8d4e0;
+    --text2: #7a8fa8;
+    --text3: #4a5f78;
+    --amber: #f5a623;
+    --amber2: #c47d0e;
+    --green: #26c97a;
+    --green2: #1a8a52;
+    --red: #e8443a;
+    --red2: #a02e26;
+    --blue: #3a8fe8;
+    --blue2: #1d5fa8;
+    --cyan: #00c4cc;
+    --purple: #9b6ff7;
+    --font-mono: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+    --font-ui: 'Inter', 'Helvetica Neue', sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: var(--font-ui); font-size: 15px; overflow-x: hidden; }
+
+  /* SCANLINE EFFECT */
+  body::before { content:''; position:fixed; inset:0; background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.03) 2px,rgba(0,0,0,0.03) 4px); pointer-events:none; z-index:9999; }
+
+  /* HEADER */
+  .terminal-header { background: var(--bg2); border-bottom: 1px solid var(--amber2); padding: 0 16px; display: flex; align-items: center; justify-content: space-between; height: 40px; position: sticky; top: 0; z-index: 100; }
+  .terminal-logo { font-family: var(--font-mono); font-size: 14px; color: var(--amber); letter-spacing: 0.12em; font-weight: 700; }
+  .terminal-logo span { color: var(--text2); font-weight: 400; margin-left: 12px; font-size: 11px; }
+  .terminal-nav { display: flex; gap: 0; }
+  .terminal-nav button { background: none; border: none; color: var(--text2); font-family: var(--font-mono); font-size: 11px; padding: 0 14px; height: 40px; cursor: pointer; letter-spacing: 0.08em; transition: all 0.15s; border-right: 1px solid var(--border); }
+  .terminal-nav button:hover, .terminal-nav button.active { color: var(--amber); background: rgba(245,166,35,0.07); }
+  .terminal-clock { font-family: var(--font-mono); font-size: 11px; color: var(--amber); }
+
+  /* TICKER TAPE */
+  .ticker-wrap { background: var(--bg3); border-bottom: 1px solid var(--border); overflow: hidden; height: 28px; display: flex; align-items: center; }
+  .ticker-inner { display: flex; animation: ticker 30s linear infinite; white-space: nowrap; gap: 0; }
+  @keyframes ticker { 0%{transform:translateX(0)} 100%{transform:translateX(-50%)} }
+  .tick-item { font-family: var(--font-mono); font-size: 11px; padding: 0 20px; border-right: 1px solid var(--border); display: flex; align-items: center; gap: 8px; height: 28px; }
+  .tick-sym { color: var(--amber); font-weight: 700; }
+  .tick-price { color: var(--text); }
+  .tick-chg.up { color: var(--green); }
+  .tick-chg.dn { color: var(--red); }
+
+  /* LAYOUT */
+  .main { display: grid; grid-template-columns: 1fr 1fr 1fr; grid-template-rows: auto; gap: 1px; background: var(--border); min-height: calc(100vh - 68px); }
+  .panel { background: var(--bg2); padding: 12px; position: relative; }
+  .panel-wide { grid-column: span 2; }
+  .panel-full { grid-column: span 3; }
+  .panel-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+  .panel-title { font-family: var(--font-mono); font-size: 13px; color: var(--amber); letter-spacing: 0.15em; text-transform: uppercase; font-weight: 700; }
+  .panel-badge { font-family: var(--font-mono); font-size: 11px; color: var(--text3); letter-spacing: 0.1em; }
+
+  /* KPI CARDS */
+  .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--border); }
+  .kpi-card { background: var(--bg3); padding: 12px 14px; border-left: 2px solid transparent; transition: border-color 0.2s; }
+  .kpi-card:hover { border-left-color: var(--amber); }
+  .kpi-label { font-family: var(--font-mono); font-size: 11px; color: var(--text3); letter-spacing: 0.15em; text-transform: uppercase; margin-bottom: 6px; }
+  .kpi-value { font-family: var(--font-mono); font-size: 22px; font-weight: 700; line-height: 1; }
+  .kpi-sub { font-family: var(--font-mono); font-size: 12px; margin-top: 4px; }
+  .kpi-card.green .kpi-value { color: var(--green); }
+  .kpi-card.red .kpi-value { color: var(--red); }
+  .kpi-card.amber .kpi-value { color: var(--amber); }
+  .kpi-card.blue .kpi-value { color: var(--blue); }
+  .kpi-card.green .kpi-sub { color: var(--green2); }
+  .kpi-card.red .kpi-sub { color: var(--red2); }
+  .kpi-card.amber .kpi-sub { color: var(--amber2); }
+  .kpi-card.blue .kpi-sub { color: var(--blue2); }
+
+  /* TIME FILTER */
+  .time-filters { display: flex; gap: 2px; }
+  .tf-btn { font-family: var(--font-mono); font-size: 11px; padding: 3px 10px; background: none; border: 1px solid var(--border2); color: var(--text3); cursor: pointer; letter-spacing: 0.1em; transition: all 0.15s; }
+  .tf-btn.active, .tf-btn:hover { background: var(--amber); border-color: var(--amber); color: #000; font-weight: 700; }
+
+  /* CHART CONTAINER */
+  .chart-box { position: relative; width: 100%; }
+
+  /* STOCK TABLE */
+  .stock-table { width: 100%; border-collapse: collapse; font-family: var(--font-mono); font-size: 13px; }
+  .stock-table th { text-align: left; color: var(--text3); font-size: 11px; letter-spacing: 0.12em; padding: 6px 8px; border-bottom: 1px solid var(--border); font-weight: 700; cursor: pointer; }
+  .stock-table th:hover { color: var(--amber); }
+  .stock-table td { padding: 7px 8px; border-bottom: 1px solid var(--border); color: var(--text); white-space: nowrap; }
+  .stock-table tr:hover td { background: rgba(245,166,35,0.04); }
+  .stock-table .sym { color: var(--amber); font-weight: 700; }
+  .stock-table .price { color: var(--text); }
+  .stock-table .up { color: var(--green); }
+  .stock-table .dn { color: var(--red); }
+  .stock-table .sector { font-size: 11px; color: var(--text3); }
+  .horizon { width: 60px; height: 12px; display: inline-block; vertical-align: middle; }
+
+  /* SIGNAL TAGS */
+  .signal { font-size: 11px; font-family: var(--font-mono); padding: 2px 8px; border-radius: 2px; display: inline-block; letter-spacing: 0.08em; font-weight: 700; }
+  .signal.buy { background: rgba(38,201,122,0.15); color: var(--green); border: 1px solid rgba(38,201,122,0.3); }
+  .signal.hold { background: rgba(245,166,35,0.12); color: var(--amber); border: 1px solid rgba(245,166,35,0.25); }
+  .signal.watch { background: rgba(58,143,232,0.12); color: var(--blue); border: 1px solid rgba(58,143,232,0.25); }
+  .signal.long { background: rgba(155,111,247,0.12); color: var(--purple); border: 1px solid rgba(155,111,247,0.25); }
+  .signal.risk { background: rgba(232,68,58,0.12); color: var(--red); border: 1px solid rgba(232,68,58,0.25); }
+
+  /* NEWS PANEL */
+  .news-list { display: flex; flex-direction: column; gap: 0; }
+  .news-item { padding: 8px 0; border-bottom: 1px solid var(--border); cursor: pointer; transition: all 0.15s; }
+  .news-item:hover { padding-left: 6px; border-left: 2px solid var(--amber); }
+  .news-item.active { padding-left: 6px; border-left: 2px solid var(--amber); background: rgba(245,166,35,0.04); }
+  .news-time { font-family: var(--font-mono); font-size: 11px; color: var(--text3); }
+  .news-title { font-size: 13px; color: var(--text); margin: 2px 0; line-height: 1.4; }
+  .news-tags { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 3px; }
+  .news-tag { font-family: var(--font-mono); font-size: 10px; padding: 2px 6px; border-radius: 2px; letter-spacing: 0.08em; }
+  .tag-ai { background: rgba(155,111,247,0.15); color: var(--purple); }
+  .tag-macro { background: rgba(58,143,232,0.15); color: var(--blue); }
+  .tag-energy { background: rgba(245,166,35,0.15); color: var(--amber); }
+  .tag-policy { background: rgba(232,68,58,0.15); color: var(--red); }
+  .tag-bullish { background: rgba(38,201,122,0.15); color: var(--green); }
+  .tag-bearish { background: rgba(232,68,58,0.15); color: var(--red); }
+  .news-detail { padding: 10px 12px; background: var(--bg3); border: 1px solid var(--border2); border-radius: 2px; font-size: 13px; line-height: 1.6; color: var(--text2); margin-top: 4px; }
+  .news-detail .nd-impact { margin-top: 8px; font-family: var(--font-mono); font-size: 12px; }
+  .news-detail .nd-impact span { color: var(--amber); }
+
+  /* STRATEGY PANEL */
+  .strategy-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .strat-card { background: var(--bg3); border: 1px solid var(--border); padding: 10px 12px; border-radius: 2px; }
+  .strat-card .sc-title { font-family: var(--font-mono); font-size: 11px; color: var(--text3); letter-spacing: 0.1em; margin-bottom: 6px; }
+  .strat-card .sc-val { font-family: var(--font-mono); font-size: 20px; font-weight: 700; }
+  .strat-card.risk-on .sc-val { color: var(--green); }
+  .strat-card.risk-off .sc-val { color: var(--red); }
+  .strat-card.neutral .sc-val { color: var(--amber); }
+
+  /* PORTFOLIO ALLOCATION */
+  .alloc-row { display: flex; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--border); }
+  .alloc-label { font-family: var(--font-mono); font-size: 12px; color: var(--text2); min-width: 120px; }
+  .alloc-bar-wrap { flex: 1; height: 7px; background: var(--bg4); border-radius: 2px; overflow: hidden; }
+  .alloc-bar { height: 100%; border-radius: 2px; transition: width 0.5s; }
+  .alloc-pct { font-family: var(--font-mono); font-size: 12px; color: var(--amber); min-width: 32px; text-align: right; }
+
+  /* EDITABLE */
+  [contenteditable="true"]:hover { background: rgba(245,166,35,0.05); border-radius:2px; }
+  [contenteditable="true"]:focus { background: rgba(245,166,35,0.08); outline: 1px solid rgba(245,166,35,0.3); border-radius:2px; }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+  /* FILTER CHIPS */
+  .filter-chips { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 8px; }
+  .chip { font-family: var(--font-mono); font-size: 11px; padding: 3px 10px; border: 1px solid var(--border2); color: var(--text3); cursor: pointer; letter-spacing: 0.08em; background: none; transition: all 0.15s; }
+  .chip.active { border-color: var(--amber); color: var(--amber); background: rgba(245,166,35,0.1); }
+
+  /* AI BUBBLE */
+  .ai-icon { width: 6px; height: 6px; background: var(--green); border-radius: 50%; display: inline-block; animation: pulse 2s ease-in-out infinite; margin-right: 5px; }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.5;transform:scale(0.7)} }
+
+  /* LOADING */
+  .loading { color: var(--text3); font-family: var(--font-mono); font-size: 10px; padding: 20px; text-align: center; animation: blink 1s step-end infinite; }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+
+  /* REFRESH badge */
+  .refresh-badge { font-family: var(--font-mono); font-size: 9px; color: var(--text3); }
+  .last-refresh { font-family: var(--font-mono); font-size: 9px; color: var(--text3); margin-left: 6px; }
+
+  /* NEWS TABS — Steam style */
+  .news-tab { background: none; border: none; border-right: 1px solid var(--border); border-bottom: 2px solid transparent; color: var(--text2); font-family: var(--font-mono); font-size: 12px; padding: 0 22px; height: 42px; cursor: pointer; letter-spacing: 0.06em; transition: all 0.15s; margin-bottom: -2px; }
+  .news-tab:hover { color: var(--text); background: rgba(255,255,255,0.03); }
+  .news-tab.active { color: var(--amber); border-bottom: 2px solid var(--amber); background: rgba(245,166,35,0.06); }
+
+  /* NEWS ITEMS in live panes */
+  .live-news-item { padding: 9px 0; border-bottom: 1px solid var(--border); cursor: pointer; transition: all 0.12s; }
+  .live-news-item:hover, .live-news-item.active { padding-left: 6px; border-left: 2px solid var(--amber); }
+  .live-news-headline { font-size: 12px; color: var(--text); line-height: 1.45; margin-bottom: 3px; }
+  .live-news-meta { font-family: var(--font-mono); font-size: 10px; color: var(--text3); }
+
+  /* CALENDAR EVENTS */
+  .cal-event { display:flex; align-items:flex-start; gap:12px; padding:8px 0; border-bottom:1px solid var(--border); }
+  .cal-date { font-family:var(--font-mono); font-size:11px; color:var(--amber); min-width:80px; }
+  .cal-name { font-size:13px; color:var(--text); flex:1; }
+  .cal-impact { font-family:var(--font-mono); font-size:10px; padding:1px 6px; border-radius:2px; }
+  .cal-impact.high { background:rgba(232,68,58,0.15); color:var(--red); }
+  .cal-impact.medium { background:rgba(245,166,35,0.12); color:var(--amber); }
+  .cal-impact.low { background:rgba(58,143,232,0.1); color:var(--blue); }
+
+  /* TRACKER COLUMN DELETE BUTTON */
+  .col-del-btn { display:none; position:absolute; top:2px; right:2px; background:rgba(232,68,58,0.15); border:none; color:var(--red); cursor:pointer; font-size:10px; padding:1px 4px; border-radius:2px; line-height:1.4; }
+  .col-del-btn:hover { background:rgba(232,68,58,0.35); }
+
+  /* SAVE/LOAD BUTTONS */
+  .io-btn { font-family:var(--font-mono); font-size:11px; background:none; border:1px solid var(--border2); color:var(--text2); padding:4px 12px; cursor:pointer; letter-spacing:0.06em; transition:all 0.15s; border-radius:2px; }
+  .io-btn:hover { border-color:var(--amber); color:var(--amber); }
+  .io-btn.save { border-color:var(--green2); color:var(--green); }
+  .io-btn.save:hover { background:rgba(38,201,122,0.1); }
+  .io-btn:disabled { opacity:0.5; cursor:not-allowed; }
+
+  /* TOAST */
+  #toast { position:fixed; bottom:28px; left:50%; transform:translateX(-50%) translateY(20px); background:var(--bg3); border:1px solid var(--border2); color:var(--text); font-family:var(--font-mono); font-size:12px; padding:10px 22px; border-radius:4px; opacity:0; pointer-events:none; transition:all 0.3s; z-index:99999; white-space:nowrap; }
+  #toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header class="terminal-header">
+  <div style="display:flex;align-items:center;gap:24px">
+    <div class="terminal-logo">▸ ALPHA TERMINAL <span>投资策略系统 v2.6 — Week 3/15/2026</span></div>
+    <nav class="terminal-nav">
+      <button class="active" onclick="showPanel('markets')">MARKETS</button>
+      <button onclick="showPanel('portfolio')">PORTFOLIO</button>
+      <button onclick="showPanel('news')">NEWSFLOW</button>
+      <button onclick="showPanel('strategy')">STRATEGY</button>
+    </nav>
+  </div>
+  <div style="display:flex;align-items:center;gap:10px">
+    <span id="last-saved" style="font-family:var(--font-mono);font-size:10px;color:var(--text3)"></span>
+    <span id="sync-dot" title="云端同步状态" style="display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--text3);transition:background 0.4s"></span>
+    <button class="io-btn save" onclick="saveToCloud()">💾 保存同步</button>
+    <span style="font-family:var(--font-mono);font-size:9px;color:var(--green)"><span class="ai-icon"></span>AI LIVE</span>
+    <div class="terminal-clock" id="clock">--:--:--</div>
+  </div>
+</header>
+
+<div id="toast"></div>
+
+
+<!-- STRATEGY RULES TOP BAR -->
+<div style="background:var(--bg2);border-bottom:1px solid var(--border);padding:8px 16px;display:flex;align-items:center;gap:0">
+  <span style="font-family:var(--font-mono);font-size:12px;color:var(--amber);font-weight:700;letter-spacing:0.12em;margin-right:16px;white-space:nowrap">📋 操作纪律</span>
+  <div style="display:flex;gap:6px;flex-wrap:nowrap;align-items:center;overflow-x:auto">
+    <div style="background:var(--bg3);border:1px solid var(--border2);border-left:3px solid var(--red);padding:5px 12px;border-radius:2px;white-space:nowrap">
+      <span style="font-family:var(--font-mono);font-size:10px;color:var(--text3)">止损：</span>
+      <span style="font-family:var(--font-mono);font-size:12px;color:var(--red);font-weight:700">个股 ▼15% → 止损</span>
+    </div>
+    <div style="background:var(--bg3);border:1px solid var(--border2);border-left:3px solid var(--green);padding:5px 12px;border-radius:2px;white-space:nowrap">
+      <span style="font-family:var(--font-mono);font-size:10px;color:var(--text3)">买入：</span>
+      <span style="font-family:var(--font-mono);font-size:12px;color:var(--green);font-weight:700">金融股 ▼25% → 考虑买入</span>
+    </div>
+    <div style="background:var(--bg3);border:1px solid var(--border2);border-left:3px solid var(--blue);padding:5px 12px;border-radius:2px;white-space:nowrap">
+      <span style="font-family:var(--font-mono);font-size:10px;color:var(--text3)">买入：</span>
+      <span style="font-family:var(--font-mono);font-size:12px;color:var(--blue);font-weight:700">新兴股 ▼60% → 开始买入</span>
+    </div>
+    <div style="background:var(--bg3);border:1px solid var(--border2);border-left:3px solid var(--amber);padding:5px 12px;border-radius:2px;white-space:nowrap">
+      <span style="font-family:var(--font-mono);font-size:10px;color:var(--text3)">离场：</span>
+      <span style="font-family:var(--font-mono);font-size:12px;color:var(--amber);font-weight:700">新兴股盈利 ▲15–20% → 果断离场</span>
+    </div>
+    <div style="width:1px;background:var(--border);height:28px;margin:0 4px;flex-shrink:0"></div>
+    <span style="font-family:var(--font-mono);font-size:10px;color:var(--text3);white-space:nowrap">板块止损线：</span>
+    <div style="background:rgba(232,68,58,0.08);border:1px solid rgba(232,68,58,0.3);border-left:3px solid var(--red);padding:5px 12px;border-radius:2px;white-space:nowrap">
+      <span style="font-family:var(--font-mono);font-size:10px;color:var(--text3)">科技</span>
+      <span style="font-family:var(--font-mono);font-size:12px;color:var(--red);font-weight:700;margin-left:6px">▼3%</span>
+    </div>
+    <div style="background:rgba(232,68,58,0.08);border:1px solid rgba(232,68,58,0.3);border-left:3px solid var(--red);padding:5px 12px;border-radius:2px;white-space:nowrap">
+      <span style="font-family:var(--font-mono);font-size:10px;color:var(--text3)">有色金属</span>
+      <span style="font-family:var(--font-mono);font-size:12px;color:var(--red);font-weight:700;margin-left:6px">▼5%</span>
+    </div>
+    <div style="background:rgba(232,68,58,0.08);border:1px solid rgba(232,68,58,0.3);border-left:3px solid var(--red);padding:5px 12px;border-radius:2px;white-space:nowrap">
+      <span style="font-family:var(--font-mono);font-size:10px;color:var(--text3)">石油</span>
+      <span style="font-family:var(--font-mono);font-size:12px;color:var(--red);font-weight:700;margin-left:6px">▼5%</span>
+    </div>
+    <div style="background:rgba(232,68,58,0.08);border:1px solid rgba(232,68,58,0.3);border-left:3px solid var(--red);padding:5px 12px;border-radius:2px;white-space:nowrap">
+      <span style="font-family:var(--font-mono);font-size:10px;color:var(--text3)">数字科技</span>
+      <span style="font-family:var(--font-mono);font-size:12px;color:var(--red);font-weight:700;margin-left:6px">▼5%</span>
+    </div>
+  </div>
+</div>
+
+<!-- KPI ROW -->
+<div class="kpi-grid" id="kpi-row" style="grid-template-columns:repeat(2,1fr)">
+  <div class="kpi-card amber">
+    <div class="kpi-label">Portfolio Signal</div>
+    <div class="kpi-value" contenteditable="true" spellcheck="false" style="outline:none;cursor:text" title="点击编辑">CAUTION</div>
+    <div class="kpi-sub" contenteditable="true" spellcheck="false" style="outline:none;cursor:text" title="点击编辑">50% Cash Recommended</div>
+  </div>
+  <div class="kpi-card blue">
+    <div class="kpi-label">Risk Mode</div>
+    <div class="kpi-value" contenteditable="true" spellcheck="false" style="outline:none;cursor:text" title="点击编辑">RISK–OFF</div>
+    <div class="kpi-sub" contenteditable="true" spellcheck="false" style="outline:none;cursor:text" title="点击编辑">Energy & Materials Favor</div>
+  </div>
+</div>
+
+<!-- MAIN GRID -->
+<div class="main" id="main-grid">
+
+  <!-- SECTOR PERFORMANCE CHART -->
+  <div class="panel panel-wide">
+    <div class="panel-header">
+      <span class="panel-title">📊 Sector Performance — Weekly Δ%</span>
+      <div class="time-filters">
+        <button class="tf-btn active" onclick="setTimeFilter('1W',this)">1W</button>
+        <button class="tf-btn" onclick="setTimeFilter('1M',this)">1M</button>
+        <button class="tf-btn" onclick="setTimeFilter('3M',this)">3M</button>
+      </div>
+    </div>
+    <div class="chart-box" style="height:220px">
+      <canvas id="sectorChart"></canvas>
+    </div>
+  </div>
+
+  <!-- MARKET OVERVIEW — fills right column -->
+  <div class="panel" id="market-overview" style="display:flex;flex-direction:column;gap:10px">
+    <div class="panel-header">
+      <span class="panel-title">🧭 市场总览</span>
+      <span class="panel-badge" style="color:var(--green)">✎ 可编辑</span>
+    </div>
+
+    <!-- Overall signal cards -->
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+      <div style="background:var(--bg3);border:1px solid var(--border2);border-left:3px solid var(--amber);padding:10px 12px;border-radius:2px">
+        <div style="font-family:var(--font-mono);font-size:9px;color:var(--text3);margin-bottom:4px;letter-spacing:0.1em">OVERALL MODE</div>
+        <div contenteditable="true" spellcheck="false" style="font-family:var(--font-mono);font-size:15px;color:var(--amber);font-weight:700;outline:none">RISK–OFF</div>
+      </div>
+      <div style="background:var(--bg3);border:1px solid var(--border2);border-left:3px solid var(--cyan);padding:10px 12px;border-radius:2px">
+        <div style="font-family:var(--font-mono);font-size:9px;color:var(--text3);margin-bottom:4px;letter-spacing:0.1em">SECTOR ROTATION</div>
+        <div contenteditable="true" spellcheck="false" style="font-family:var(--font-mono);font-size:15px;color:var(--cyan);font-weight:700;outline:none">ENERGY ▸</div>
+      </div>
+      <div style="background:var(--bg3);border:1px solid var(--border2);border-left:3px solid var(--purple);padding:10px 12px;border-radius:2px">
+        <div style="font-family:var(--font-mono);font-size:9px;color:var(--text3);margin-bottom:4px;letter-spacing:0.1em">CRYPTO</div>
+        <div contenteditable="true" spellcheck="false" style="font-family:var(--font-mono);font-size:15px;color:var(--purple);font-weight:700;outline:none">WATCH 👁</div>
+      </div>
+      <div style="background:var(--bg3);border:1px solid var(--border2);border-left:3px solid var(--green);padding:10px 12px;border-radius:2px">
+        <div style="font-family:var(--font-mono);font-size:9px;color:var(--text3);margin-bottom:4px;letter-spacing:0.1em">LONG-TERM</div>
+        <div contenteditable="true" spellcheck="false" style="font-family:var(--font-mono);font-size:15px;color:var(--green);font-weight:700;outline:none">AI ✓</div>
+      </div>
+    </div>
+
+    <!-- Quick notes -->
+    <div style="flex:1;background:var(--bg3);border:1px solid var(--border);padding:10px 12px;border-radius:2px">
+      <div style="font-family:var(--font-mono);font-size:9px;color:var(--text3);margin-bottom:6px;letter-spacing:0.1em">本周要点</div>
+      <div contenteditable="true" spellcheck="false"
+        style="font-family:var(--font-mono);font-size:12px;color:var(--text2);line-height:1.9;outline:none">
+▸ 保持50%现金，等待入场<br>
+▸ 关注MU财报+PCE数据<br>
+▸ 能源/稀土防御性持有<br>
+▸ OTC大会或提振加密短线
+      </div>
+    </div>
+  </div>
+
+  <!-- STOCK TABLE — HOLDINGS MONITOR -->
+  <div class="panel panel-full">
+    <div class="panel-header">
+      <span class="panel-title">⚡ Holdings Monitor — 科技 / 能源 / 金融科技</span>
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+        <div class="filter-chips" id="holdings-chips">
+          <button class="chip active" onclick="filterSector('all',this)">ALL</button>
+          <button class="chip" onclick="filterSector('tech',this)">科技</button>
+          <button class="chip" onclick="filterSector('storage',this)">存储芯片</button>
+          <button class="chip" onclick="filterSector('defense',this)">军工</button>
+          <button class="chip" onclick="filterSector('space',this)">航天</button>
+          <button class="chip" onclick="filterSector('robot',this)">机器人</button>
+          <button class="chip" onclick="filterSector('energy',this)">能源</button>
+          <button class="chip" onclick="filterSector('metals',this)">稀土</button>
+          <button class="chip" onclick="filterSector('precious',this)">贵金属</button>
+          <button class="chip" onclick="filterSector('fintech',this)">金融科技</button>
+        </div>
+        <span class="panel-badge" id="table-count">— 项目</span>
+        <button onclick="addStock()" style="font-family:var(--font-mono);font-size:11px;background:none;border:1px solid var(--amber);color:var(--amber);padding:3px 10px;cursor:pointer;border-radius:2px">＋ 添加股票</button>
+      </div>
+    </div>
+    <div style="overflow-x:auto;max-height:480px;overflow-y:auto">
+      <div style="font-family:var(--font-mono);font-size:10px;color:var(--text3);padding:4px 8px;background:var(--bg3);border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center">
+        <span><span id="live-dot" style="display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--text3);margin-right:6px;vertical-align:middle"></span><span id="live-status">正在加载实时数据...</span></span>
+        <span id="live-updated" style="color:var(--text3)"></span>
+      </div>
+      <table class="stock-table" id="stockTable">
+        <thead>
+          <tr>
+            <th onclick="sortTable('sym')">代码 ↕</th>
+            <th onclick="sortTable('name')">名称 ↕</th>
+            <th onclick="sortTable('price')">现价 ↕</th>
+            <th onclick="sortTable('week')">日涨跌 ↕</th>
+            <th onclick="sortTable('month')">月涨跌 ↕</th>
+            <th>月均线</th>
+            <th>1月均</th>
+            <th>3月均</th>
+            <th>6月均</th>
+            <th>板块</th>
+            <th>备注</th>
+            <th>个股风险</th>
+            <th style="width:32px"></th>
+          </tr>
+        </thead>
+        <tbody id="stockBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+
+  <!-- 讨论主题 PANEL — dynamic tabs -->
+  <div class="panel panel-full" style="padding:0">
+    <div style="display:flex;align-items:stretch;background:var(--bg3);border-bottom:2px solid var(--border)">
+      <div style="font-family:var(--font-mono);font-size:12px;color:var(--amber);font-weight:700;letter-spacing:0.1em;padding:0 20px;display:flex;align-items:center;border-right:1px solid var(--border);white-space:nowrap">💬 讨论主题</div>
+      <div id="dtab-bar" style="display:flex;align-items:stretch;flex:1;overflow-x:auto"></div>
+      <button onclick="addDTab()" style="font-family:var(--font-mono);font-size:12px;background:none;border:none;border-left:1px solid var(--border);color:var(--amber);padding:0 18px;cursor:pointer;white-space:nowrap;transition:background 0.15s" onmouseover="this.style.background='rgba(245,166,35,0.08)'" onmouseout="this.style.background='none'">＋ 添加主题</button>
+    </div>
+    <div id="dtab-panes"></div>
+  </div>
+
+
+  <!-- 自定义追踪表 CUSTOM TRACKER -->
+  <div class="panel panel-full">
+    <div class="panel-header">
+      <span class="panel-title" contenteditable="true" spellcheck="false" style="outline:none;cursor:text">📋 自定义追踪表</span>
+      <div style="display:flex;align-items:center;gap:10px">
+        <span style="font-family:var(--font-mono);font-size:10px;color:var(--green)">✎ 所有内容可直接编辑 · 悬停列标题可删列</span>
+        <button onclick="addTrackerRow()" style="font-family:var(--font-mono);font-size:11px;background:none;border:1px solid var(--amber);color:var(--amber);padding:3px 10px;cursor:pointer;border-radius:2px">＋ 添加行</button>
+        <button onclick="addTrackerCol()" style="font-family:var(--font-mono);font-size:11px;background:none;border:1px solid var(--border2);color:var(--text2);padding:3px 10px;cursor:pointer;border-radius:2px">＋ 添加列</button>
+      </div>
+    </div>
+    <div style="overflow-x:auto">
+      <table class="stock-table" id="trackerTable" style="min-width:100%">
+        <thead id="trackerHead">
+          <tr id="trackerHeadRow">
+            <th style="position:relative;width:90px;min-width:90px" onmouseenter="showColDel(this)" onmouseleave="hideColDel(this)">
+              <span contenteditable="true" spellcheck="false" style="outline:none">项目/长短期</span>
+              <button class="col-del-btn" onclick="deleteTrackerCol(this)" title="删除此列">✕</button>
+            </th>
+            <th style="position:relative;width:80px;min-width:80px" onmouseenter="showColDel(this)" onmouseleave="hideColDel(this)">
+              <span contenteditable="true" spellcheck="false" style="outline:none">短期（1-2W）</span>
+              <button class="col-del-btn" onclick="deleteTrackerCol(this)" title="删除此列">✕</button>
+            </th>
+            <th style="position:relative;width:80px;min-width:80px" onmouseenter="showColDel(this)" onmouseleave="hideColDel(this)">
+              <span contenteditable="true" spellcheck="false" style="outline:none">中期（>2W）</span>
+              <button class="col-del-btn" onclick="deleteTrackerCol(this)" title="删除此列">✕</button>
+            </th>
+            <th style="position:relative;width:80px;min-width:80px" onmouseenter="showColDel(this)" onmouseleave="hideColDel(this)">
+              <span contenteditable="true" spellcheck="false" style="outline:none">说明人</span>
+              <button class="col-del-btn" onclick="deleteTrackerCol(this)" title="删除此列">✕</button>
+            </th>
+            <th style="position:relative;min-width:220px" onmouseenter="showColDel(this)" onmouseleave="hideColDel(this)">
+              <span contenteditable="true" spellcheck="false" style="outline:none">理由 / 详细分析</span>
+              <button class="col-del-btn" onclick="deleteTrackerCol(this)" title="删除此列">✕</button>
+            </th>
+            <th style="width:32px"></th>
+          </tr>
+        </thead>
+        <tbody id="trackerBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+
+  <!-- NEWS MODULE — Steam style tabs -->
+  <div class="panel panel-full" style="padding:0">
+    <!-- Tab bar -->
+    <div style="display:flex;align-items:stretch;background:var(--bg3);border-bottom:2px solid var(--border)">
+      <div style="font-family:var(--font-mono);font-size:12px;color:var(--amber);font-weight:700;letter-spacing:0.1em;padding:0 20px;display:flex;align-items:center;border-right:1px solid var(--border);white-space:nowrap">📰 NEWSFLOW</div>
+      <button id="tab-ainews" class="news-tab active" onclick="switchNewsTab('ainews')">🤖 AI &amp; 科技新闻</button>
+      <button id="tab-geo" class="news-tab" onclick="switchNewsTab('geo')">🌐 地缘政治</button>
+      <button id="tab-calendar" class="news-tab" onclick="switchNewsTab('calendar')">📅 下周重点事件</button>
+      <div style="flex:1;display:flex;align-items:center;justify-content:flex-end;padding:0 14px;gap:12px">
+        <span id="news-live-dot" style="display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--text3)"></span>
+        <span id="news-live-status" style="font-family:var(--font-mono);font-size:10px;color:var(--text3)">加载中...</span>
+        <span id="news-updated" style="font-family:var(--font-mono);font-size:10px;color:var(--text3)"></span>
+      </div>
+    </div>
+
+    <!-- AI & Tech News -->
+    <div id="pane-ainews" class="news-pane" style="display:grid;grid-template-columns:1fr 1fr;gap:0;max-height:380px;overflow-y:auto">
+      <div id="ainews-list" style="border-right:1px solid var(--border);padding:10px 14px">
+        <div class="loading">▸ 正在拉取 AI 科技新闻...</div>
+      </div>
+      <div id="ainews-detail" style="padding:14px;font-family:var(--font-mono);font-size:12px;color:var(--text2);line-height:1.7">
+        <div style="color:var(--text3);padding-top:20px;text-align:center">← 点击左侧新闻查看详情</div>
+      </div>
+    </div>
+
+    <!-- Geopolitical News -->
+    <div id="pane-geo" class="news-pane" style="display:none;grid-template-columns:1fr 1fr;gap:0;max-height:380px;overflow-y:auto">
+      <div id="geo-list" style="border-right:1px solid var(--border);padding:10px 14px">
+        <div class="loading">▸ 正在拉取地缘政治新闻...</div>
+      </div>
+      <div id="geo-detail" style="padding:14px;font-family:var(--font-mono);font-size:12px;color:var(--text2);line-height:1.7">
+        <div style="color:var(--text3);padding-top:20px;text-align:center">← 点击左侧新闻查看详情</div>
+      </div>
+    </div>
+
+    <!-- Economic Calendar -->
+    <div id="pane-calendar" class="news-pane" style="display:none;padding:14px;max-height:380px;overflow-y:auto">
+      <div id="calendar-list">
+        <div class="loading">▸ 正在加载经济日历...</div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- STRATEGY SIGNALS — editable, spans 2 cols -->
+  <div class="panel panel-wide">
+    <div class="panel-header">
+      <span class="panel-title">🧠 Strategy Signals</span>
+      <span class="panel-badge" style="color:var(--green);cursor:default">✎ 点击内容可直接编辑</span>
+    </div>
+    <div class="strategy-grid" style="grid-template-columns:1fr 1fr;gap:10px">
+      <div class="strat-card risk-off" style="padding:14px">
+        <div class="sc-title">OVERALL MODE</div>
+        <div class="sc-val" style="font-size:18px" contenteditable="true" spellcheck="false" title="点击编辑">RISK–OFF</div>
+        <div style="font-family:var(--font-mono);font-size:12px;color:var(--text3);margin-top:6px" contenteditable="true" spellcheck="false" title="点击编辑">美股估值过高，波动加大</div>
+      </div>
+      <div class="strat-card neutral" style="padding:14px">
+        <div class="sc-title">SECTOR ROTATION</div>
+        <div class="sc-val" style="font-size:18px" contenteditable="true" spellcheck="false" title="点击编辑">ENERGY ▸</div>
+        <div style="font-family:var(--font-mono);font-size:12px;color:var(--text3);margin-top:6px" contenteditable="true" spellcheck="false" title="点击编辑">能源/材料 反弹增长信号</div>
+      </div>
+      <div class="strat-card neutral" style="padding:14px">
+        <div class="sc-title">CRYPTO SIGNAL</div>
+        <div class="sc-val" style="font-size:18px" contenteditable="true" spellcheck="false" title="点击编辑">WATCH 👁</div>
+        <div style="font-family:var(--font-mono);font-size:12px;color:var(--text3);margin-top:6px" contenteditable="true" spellcheck="false" title="点击编辑">OTC大会 可能带来短期机会</div>
+      </div>
+      <div class="strat-card risk-on" style="padding:14px">
+        <div class="sc-title">LONG-TERM THESIS</div>
+        <div class="sc-val" style="font-size:18px" contenteditable="true" spellcheck="false" title="点击编辑">AI ✓</div>
+        <div style="font-family:var(--font-mono);font-size:12px;color:var(--text3);margin-top:6px" contenteditable="true" spellcheck="false" title="点击编辑">长期 AI基础建设/能源 乐观</div>
+      </div>
+    </div>
+
+    <!-- MEMBER CONSENSUS — editable -->
+    <div style="margin-top:14px">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+        <div style="font-family:var(--font-mono);font-size:11px;color:var(--text3);letter-spacing:0.12em">MEMBER CONSENSUS (本周)</div>
+        <button onclick="addMember()" style="font-family:var(--font-mono);font-size:10px;background:none;border:1px solid var(--border2);color:var(--amber);padding:2px 8px;cursor:pointer">+ 添加</button>
+      </div>
+      <div id="member-consensus"></div>
+    </div>
+  </div>
+
+
+  <!-- STRATEGY SIGNALS right column: custom notes -->
+  <div class="panel">
+    <div class="panel-header">
+      <span class="panel-title">📝 本周笔记</span>
+      <span class="panel-badge" style="color:var(--green)">✎ 可编辑</span>
+    </div>
+    <div contenteditable="true" spellcheck="false" id="weekly-notes"
+      style="font-family:var(--font-mono);font-size:13px;color:var(--text2);line-height:2;outline:none;min-height:200px;padding:4px 2px"
+      title="点击编辑">
+▸ 本周重点关注 MU 财报<br>
+▸ 能源板块反弹，GEV 创新高<br>
+▸ HOOD 大幅回调，谨慎<br>
+▸ 比特币独立行情，关注 OTC 大会<br>
+▸ 科技股估值压力，建议半仓
+    </div>
+    <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border)">
+      <div style="font-family:var(--font-mono);font-size:11px;color:var(--text3);margin-bottom:6px;letter-spacing:0.1em">下周重点事件</div>
+      <div contenteditable="true" spellcheck="false"
+        style="font-family:var(--font-mono);font-size:13px;color:var(--amber);line-height:2;outline:none;padding:4px 2px"
+        title="点击编辑">
+▸ MU 财报发布<br>
+▸ 美联储会议纪要<br>
+▸ OTC 加密货币大会
+      </div>
+    </div>
+  </div>
+
+</div><!-- /main -->
+
+
+
+<script>
+// ============================================================
+// DATA
+// ============================================================
+const stocks = [
+  // 科技 TECH
+  { sym:'NVDA',  name:'英伟达',             price:180.25,  week:1.88,   month:-2.55,  sector:'tech',    insight:'算力龙头，长期持有',           risk:'估值偏高，受美债压制' },
+  { sym:'QCOM',  name:'高通',               price:129.82,  week:-2.77,  month:-8.98,  sector:'tech',    insight:'定制芯片布局，能耗优势',        risk:'定制芯片竞争加剧' },
+  { sym:'AMD',   name:'AMD',                price:193.39,  week:2.18,   month:-4.77,  sector:'tech',    insight:'观察',                         risk:'数据中心份额争夺激烈' },
+  { sym:'MRVL',  name:'Marvell',            price:87.86,   week:-0.12,  month:11.20,  sector:'tech',    insight:'定制化芯片趋势',               risk:'客户集中度高' },
+  { sym:'GOOG',  name:'谷歌',               price:301.46,  week:2.49,   month:-0.45,  sector:'tech',    insight:'云计算+AI+量子，先发优势强',   risk:'AI竞争白热化，广告收入承压' },
+  { sym:'TSLA',  name:'特斯拉',             price:386.85,  week:-2.07,  month:-5.57,  sector:'tech',    insight:'无人驾驶扩张，马斯克回归',     risk:'马斯克注意力分散，欧洲销量下滑' },
+  { sym:'ASML',  name:'阿斯麦',             price:1345.69, week:4.86,   month:-5.22,  sector:'tech',    insight:'半导体设备垄断，长期持有',     risk:'中国出口限制风险' },
+  { sym:'ORCL',  name:'甲骨文',             price:155.11,  week:2.83,   month:0.73,   sector:'tech',    insight:'OpenAI战略合作',               risk:'云业务增速不及AWS/Azure' },
+  { sym:'AAPL',  name:'苹果',               price:250.12,  week:-2.15,  month:-5.21,  sector:'tech',    insight:'Google协议+AI布局',            risk:'iPhone需求疲软，中国市场竞争' },
+  { sym:'AVGO',  name:'博通',               price:322.16,  week:-1.51,  month:-3.12,  sector:'tech',    insight:'英伟达蔓延效应',               risk:'定制芯片依赖大客户' },
+  { sym:'AMZN',  name:'亚马逊',             price:207.67,  week:-1.51,  month:3.24,   sector:'tech',    insight:'AI替代人力，降本增效',         risk:'AWS增速放缓预期' },
+  { sym:'META',  name:'Meta',               price:613.71,  week:-3.37,  month:-4.00,  sector:'tech',    insight:'观察',                         risk:'广告季节性弱势，监管压力' },
+  { sym:'VRT',   name:'Vertiv液冷',         price:258.88,  week:3.30,   month:6.30,   sector:'tech',    insight:'财报后或调整，但长期持有',     risk:'财报后估值修正风险' },
+  // 存储芯片 STORAGE
+  { sym:'MU',    name:'美光',               price:426.13,  week:16.99,  month:6.59,   sector:'storage', insight:'存储芯片巨头，大幅反弹',       risk:'存储价格周期性波动' },
+  { sym:'SNDK',  name:'闪迪',               price:82.40,   week:5.20,   month:3.10,   sector:'storage', insight:'AI存储需求攀升',               risk:'NAND供给过剩隐忧' },
+  { sym:'WDC',   name:'西部数据',           price:68.75,   week:3.80,   month:1.20,   sector:'storage', insight:'HDD/SSD双线布局',              risk:'HDD需求长期结构性下滑' },
+  { sym:'STX',   name:'希捷',               price:95.30,   week:2.10,   month:-1.50,  sector:'storage', insight:'数据中心存储需求强劲',         risk:'HDD业务受SSD替代压力' },
+  { sym:'INTC',  name:'英特尔',             price:45.77,   week:7.29,   month:-0.89,  sector:'storage', insight:'Apple投资加持',                risk:'制程技术落后，转型不确定性高' },
+  // 军工 DEFENSE
+  { sym:'LMT',   name:'洛马',               price:646.00,  week:-4.32,  month:-0.55,  sector:'defense', insight:'军工防御',                     risk:'国防预算削减风险' },
+  { sym:'ITA',   name:'iShares航天防务ETF', price:144.20,  week:-1.80,  month:2.40,   sector:'defense', insight:'美国航天与国防ETF',            risk:'政策敏感，预算不确定' },
+  { sym:'XAR',   name:'SPDR航天防务ETF',    price:132.50,  week:-2.10,  month:1.90,   sector:'defense', insight:'State Street 航天防务ETF',     risk:'估值偏高' },
+  { sym:'SHLD',  name:'Global X防务科技ETF',price:28.60,   week:0.50,   month:3.20,   sector:'defense', insight:'防务科技ETF',                  risk:'流动性较低' },
+  // 航天 SPACE
+  { sym:'RKLB',  name:'Rocket Lab',         price:24.85,   week:8.40,   month:15.20,  sector:'space',   insight:'小型火箭商业化提速',           risk:'高Beta，盈利遥远，消息面驱动' },
+  { sym:'ASTS',  name:'AST SpaceMobile',    price:18.90,   week:5.60,   month:22.30,  sector:'space',   insight:'卫星直连手机，高波动',         risk:'技术未经大规模验证，稀释风险' },
+  { sym:'DXYZ',  name:'Destiny Tech ETF',   price:42.30,   week:-2.20,  month:-5.10,  sector:'space',   insight:'私募科技ETF，高溢价',          risk:'NAV折溢价波动极大' },
+  // 机器人 ROBOTICS
+  { sym:'BOTZ',  name:'Global X机器人ETF',  price:31.40,   week:1.20,   month:-2.80,  sector:'robot',   insight:'机器人与AI ETF',               risk:'成分股盈利能力参差不齐' },
+  { sym:'ROBO',  name:'ROBO Global ETF',    price:58.70,   week:0.80,   month:-1.40,  sector:'robot',   insight:'全球机器人ETF',                risk:'日本/欧洲成分股汇率风险' },
+  // 能源 ENERGY
+  { sym:'XLE',   name:'石油气ETF',          price:55.92,   week:1.54,   month:11.73,  sector:'energy',  insight:'能源板块反弹',                 risk:'油价受OPEC+政策影响大' },
+  { sym:'GEV',   name:'GE Vernova',         price:805.02,  week:3.27,   month:-1.72,  sector:'energy',  insight:'硬件/基础建设长期红利',        risk:'电网项目交付周期长，估值高' },
+  { sym:'NLR',   name:'核能ETF',            price:136.63,  week:2.48,   month:-4.09,  sector:'energy',  insight:'核能小幅上涨，长期持有',       risk:'核电站建设周期超长' },
+  { sym:'XLU',   name:'电力公用ETF',        price:72.45,   week:0.90,   month:3.20,   sector:'energy',  insight:'电力需求随AI数据中心增长',     risk:'高息环境压制公用股估值' },
+  { sym:'USO',   name:'原油ETF',            price:68.30,   week:2.10,   month:8.50,   sector:'energy',  insight:'追踪WTI原油期货',              risk:'期货展期损耗，不适合长持' },
+  // 稀土 RARE EARTH
+  { sym:'MP',    name:'MP Materials',       price:57.21,   week:0.63,   month:0.46,   sector:'metals',  insight:'美国唯一稀土，价格偏高',       risk:'中国稀土价格竞争，客户集中' },
+  { sym:'UEC',   name:'UEC铀矿',            price:13.41,   week:6.77,   month:-11.78, sector:'metals',  insight:'浓缩铀',                       risk:'铀价波动剧烈，小市值高风险' },
+  { sym:'REMX',  name:'稀土ETF VanEck',     price:28.90,   week:3.40,   month:5.60,   sector:'metals',  insight:'稀土矿业ETF',                  risk:'成分股多为小市值矿业公司' },
+  // 贵金属 PRECIOUS METALS
+  { sym:'GLD',   name:'黄金ETF',            price:218.50,  week:1.20,   month:4.80,   sector:'precious',insight:'黄金避险需求强劲',             risk:'美元走强压制金价' },
+  { sym:'SLV',   name:'白银ETF',            price:24.80,   week:3.50,   month:8.20,   sector:'precious',insight:'白银波动较高，工业+贵金属',    risk:'波动是黄金3倍，工业需求不稳' },
+  // 金融科技 FINTECH
+  { sym:'ARKF',  name:'ARK金融科技ETF',     price:26.40,   week:-1.20,  month:-8.50,  sector:'fintech', insight:'金融科技ETF',                  risk:'高估值成长股，利率敏感' },
+  { sym:'ARKK',  name:'ARK创新ETF',         price:70.25,   week:-0.06,  month:-14.26, sector:'fintech', insight:'大幅下跌，观察',               risk:'持续资金外流，重仓股集中' },
+  { sym:'ARKW',  name:'ARK下一代互联网ETF', price:88.30,   week:0.40,   month:-6.20,  sector:'fintech', insight:'Web3+加密受益',                risk:'波动极大，不适合保守型' },
+  { sym:'XY',    name:'小赢科技',           price:8.20,    week:-2.10,  month:-5.40,  sector:'fintech', insight:'中国金融科技，高风险',         risk:'中国监管政策风险，低流动性' },
+  { sym:'CRCL',  name:'Circle',             price:31.20,   week:4.50,   month:18.60,  sector:'fintech', insight:'稳定币USDC发行商',             risk:'稳定币监管不确定性' },
+  { sym:'HOOD',  name:'Robinhood',          price:75.97,   week:-10.26, month:-31.16, sector:'fintech', insight:'大幅回调，谨慎',               risk:'交易量萎缩，盈利模式脆弱' },
+];
+
+const tickerData = [
+  {sym:'NVDA',price:'180.25',chg:'+1.88%',up:true},
+  {sym:'GOOG',price:'301.46',chg:'+2.49%',up:true},
+  {sym:'GEV',price:'805.02',chg:'+3.27%',up:true},
+  {sym:'ASML',price:'1345.69',chg:'+4.86%',up:true},
+  {sym:'MU',price:'426.13',chg:'+16.99%',up:true},
+  {sym:'TSLA',price:'386.85',chg:'-2.07%',up:false},
+  {sym:'META',price:'613.71',chg:'-3.37%',up:false},
+  {sym:'HOOD',price:'75.97',chg:'-10.26%',up:false},
+  {sym:'AAPL',price:'250.12',chg:'-2.15%',up:false},
+  {sym:'VRT',price:'258.88',chg:'+3.30%',up:true},
+  {sym:'XLE',price:'55.92',chg:'+1.54%',up:true},
+  {sym:'NLR',price:'136.63',chg:'+2.48%',up:true},
+  {sym:'ARKK',price:'70.25',chg:'-0.06%',up:false},
+  {sym:'LMT',price:'646.00',chg:'-4.32%',up:false},
+  {sym:'UEC',price:'13.41',chg:'+6.77%',up:true},
+  {sym:'AMD',price:'193.39',chg:'+2.18%',up:true},
+];
+
+const newsData = [
+  {
+    time:'09:14', title:'美联储暗示2026年利率政策或进一步收紧，全球资金分流加剧',
+    tags:['macro','bearish'], category:'macro',
+    detail:'美联储官员发表鹰派言论，暗示在通胀数据持续高于目标的情况下，可能延后降息时间表。市场对流动性紧缩的担忧加剧，对科技股估值构成压力。',
+    impact:'↓ QQQ / ↓ ARKK / ↑ 美元',
+    assets:['QQQ','ARKK'],
+    sentiment:'bearish'
+  },
+  {
+    time:'08:55', title:'Nvidia H200芯片需求超预期，AI算力基础设施投资持续升温',
+    tags:['ai','bullish'], category:'ai',
+    detail:'多家云计算巨头宣布大幅增加AI算力采购预算，H200芯片出货量同比增加240%。液冷解决方案需求同步攀升，VRT等供应链受益。',
+    impact:'↑ NVDA / ↑ VRT / ↑ AVGO',
+    assets:['NVDA','VRT','AVGO'],
+    sentiment:'bullish'
+  },
+  {
+    time:'08:33', title:'油价上涨推动能源板块走强，GEV、XLE ETF本周领涨',
+    tags:['energy','bullish'], category:'energy',
+    detail:'中东地缘政治局势升温叠加欧洲能源需求回升，布伦特原油价格本周上涨3.2%。清洁能源基础设施股同步受益，GE Vernova创近期新高。',
+    impact:'↑ GEV / ↑ XLE / ↑ NLR',
+    assets:['GEV','XLE','NLR'],
+    sentiment:'bullish'
+  },
+  {
+    time:'07:48', title:'特朗普政府加速推动本土制造业回流，稀土战略储备计划落地',
+    tags:['policy','bullish'], category:'policy',
+    detail:'白宫签署行政令，对关键稀土矿产实施战略采购。MP Materials作为美国唯一本土稀土企业将直接受益，但当前估值已反映部分利好。',
+    impact:'↑ MP / ↑ 稀土ETF REMX',
+    assets:['MP','REMX'],
+    sentiment:'bullish'
+  },
+  {
+    time:'07:15', title:'美股科技股估值压力加大，10年期国债收益率接近5%警戒线',
+    tags:['macro','bearish'], category:'macro',
+    detail:'10年期美债收益率攀升至4.87%，高利率环境持续压制高估值科技股。分析师警告NASDAQ或面临10%-15%调整。资金向能源、材料等价值板块轮动迹象明显。',
+    impact:'↓ ARKK / ↓ HOOD / → 能源板块',
+    assets:['ARKK','HOOD'],
+    sentiment:'bearish'
+  },
+  {
+    time:'06:50', title:'韩国、德国股市资金流入加速，全球资金多极化格局形成',
+    tags:['macro','bullish'], category:'macro',
+    detail:'欧洲防务开支增加以及韩国半导体复苏预期，推动非美市场获得资金净流入。美国以外市场估值相对较低，为分散化投资提供机会。',
+    impact:'↑ iShares Korea ETF / ↑ 德国DAX',
+    assets:['EWY','DAX'],
+    sentiment:'bullish'
+  },
+  {
+    time:'06:22', title:'加密货币市场独立行情：比特币突破关键阻力位，OTC大会在即',
+    tags:['policy','ai'], category:'policy',
+    detail:'比特币本周表现出独立于科技股的上涨走势，稳定币监管框架草案即将出台，市场预期利好明确。OTC大会或催化短期情绪。ARKW受益于Web3概念。',
+    impact:'↑ ARKW / ↑ BTC / ↑ CIRL',
+    assets:['ARKW','BTC'],
+    sentiment:'bullish'
+  },
+  {
+    time:'06:00', title:'美光财报预期大幅上修，存储芯片需求超供给侧预期',
+    tags:['ai','bullish'], category:'ai',
+    detail:'市场预期下周美光财报表现亮眼，AI训练和推理对HBM存储需求急剧上升。MU本周已提前反应，涨幅近17%。闪迪等相关标的也获关注。',
+    impact:'↑ MU / ↑ SNDK / ↑ WDC',
+    assets:['MU','SNDK','WDC'],
+    sentiment:'bullish'
+  },
+];
+
+const memberConsensus = [
+  { name:'谭老师', view:'谨慎', detail:'减仓科技股，能源/材料或反弹' },
+  { name:'Henry', view:'谨慎', detail:'整体谨慎，持有小仓资源' },
+  { name:'卢叔叔', view:'中立', detail:'或可赌加密货币机会，资金面不利' },
+  { name:'Amanda', view:'谨慎', detail:'整体谨慎，半仓' },
+  { name:'William', view:'中立', detail:'看空SaaS，下周MU/闪迪或大涨' },
+  { name:'靳', view:'乐观', detail:'长期AI乐观，比特币或独立行情' },
+];
+
+// ============================================================
+// TICKER TAPE
+// ============================================================
+function buildTicker() {
+  const t = document.getElementById('ticker');
+  let html = '';
+  const data = [...tickerData, ...tickerData]; // duplicate for seamless loop
+  data.forEach(d => {
+    html += `<div class="tick-item">
+      <span class="tick-sym">${d.sym}</span>
+      <span class="tick-price">${d.price}</span>
+      <span class="tick-chg ${d.up?'up':'dn'}">${d.chg}</span>
+    </div>`;
+  });
+  t.innerHTML = html;
+}
+
+// ============================================================
+// CLOCK
+// ============================================================
+function updateClock() {
+  const now = new Date();
+  const t = now.toLocaleTimeString('en-US', {hour12:false, hour:'2-digit', minute:'2-digit', second:'2-digit'});
+  document.getElementById('clock').textContent = 'EDT ' + t;
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// ============================================================
+// SECTOR CHART — 柱状图
+// ============================================================
+let sectorChartInst;
+const sectorData = {
+  '1W': { labels:['科技','能源','核能','稀土','金融科技','军工','航天','贵金属'], data:[-0.8,3.2,2.5,1.2,-4.8,-3.1,-2.1,0.5] },
+  '1M': { labels:['科技','能源','核能','稀土','金融科技','军工','航天','贵金属'], data:[-5.2,9.8,-4.0,5.8,-22.0,-1.8,-7.2,3.2] },
+  '3M': { labels:['科技','能源','核能','稀土','金融科技','军工','航天','贵金属'], data:[-8.5,14.2,-6.1,8.4,-28.5,-4.5,-12.0,6.8] },
+};
+
+function buildSectorChart(period='1W') {
+  const d = sectorData[period];
+  const colors = d.data.map(v => v >= 0 ? '#26c97a' : '#e8443a');
+  if (sectorChartInst) sectorChartInst.destroy();
+  sectorChartInst = new Chart(document.getElementById('sectorChart'), {
+    type: 'bar',
+    data: {
+      labels: d.labels,
+      datasets: [{
+        data: d.data,
+        backgroundColor: colors.map(c => c + '44'),
+        borderColor: colors,
+        borderWidth: 1,
+        borderRadius: 2,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: {
+        callbacks: { label: ctx => ` ${ctx.raw > 0 ? '+' : ''}${ctx.raw.toFixed(2)}%` }
+      }},
+      scales: {
+        x: { ticks: { color:'#7a8fa8', font:{family:'SF Mono, monospace',size:10} }, grid: { color:'#1e2a3a' } },
+        y: { ticks: { color:'#7a8fa8', font:{family:'SF Mono, monospace',size:10}, callback: v => v+'%' }, grid: { color:'#1e2a3a' } }
+      }
+    }
+  });
+}
+
+function setTimeFilter(period, btn) {
+  document.querySelectorAll('.tf-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  buildSectorChart(period);
+}
+
+// ============================================================
+// MACRO CHART
+// ============================================================
+function buildMacroChart() {
+  const weeks = ['W-8','W-7','W-6','W-5','W-4','W-3','W-2','W-1','NOW'];
+  new Chart(document.getElementById('macroChart'), {
+    type: 'line',
+    data: {
+      labels: weeks,
+      datasets: [
+        { label:'NVDA',   data:[175,172,168,174,181,178,177,176,180], borderColor:'#9b6ff7', borderWidth:1.5, pointRadius:2, tension:0.4, fill:false },
+        { label:'GEV',    data:[780,790,795,800,785,790,805,800,805], borderColor:'#f5a623', borderWidth:1.5, pointRadius:2, tension:0.4, fill:false },
+        { label:'VRT',    data:[240,245,248,250,244,246,251,250,259], borderColor:'#00c4cc', borderWidth:1.5, pointRadius:2, tension:0.4, fill:false },
+        { label:'MU',     data:[360,365,370,380,390,400,380,364,426], borderColor:'#26c97a', borderWidth:2, pointRadius:3, tension:0.4, fill:false },
+        { label:'HOOD',   data:[120,115,105,100,95,88,85,85,76], borderColor:'#e8443a', borderWidth:1.5, pointRadius:2, tension:0.4, fill:false, borderDash:[4,2] },
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: { mode:'index', intersect:false }
+      },
+      scales: {
+        x: { ticks: { color:'#7a8fa8', font:{family:'SF Mono, monospace',size:10} }, grid: { color:'#1e2a3a' } },
+        y: { ticks: { color:'#7a8fa8', font:{family:'SF Mono, monospace',size:10} }, grid: { color:'#1e2a3a' } }
+      }
+    }
+  });
+
+  // Custom legend
+  const legend = document.createElement('div');
+  legend.style = 'display:flex;gap:14px;margin-top:8px;flex-wrap:wrap';
+  const colors = ['#9b6ff7','#f5a623','#00c4cc','#26c97a','#e8443a'];
+  ['NVDA','GEV','VRT','MU','HOOD'].forEach((l,i) => {
+    legend.innerHTML += `<span style="display:flex;align-items:center;gap:5px;font-family:var(--font-mono);font-size:10px;color:#7a8fa8">
+      <span style="width:20px;height:2px;background:${colors[i]};display:inline-block"></span>${l}</span>`;
+  });
+  document.getElementById('macroChart').parentElement.appendChild(legend);
+}
+
+// ============================================================
+// STOCK TABLE
+// ============================================================
+let currentFilter = 'all';
+let sortKey = 'week';
+let sortDir = -1;
+
+function signalHtml(s) {
+  const m = { buy:'BUY',long:'LONG',hold:'HOLD',watch:'WATCH',risk:'RISK' };
+  return `<span class="signal ${s}">${m[s]||s}</span>`;
+}
+
+function sparkHtml(val) {
+  const w = Math.min(Math.abs(val) * 4, 60);
+  const color = val >= 0 ? '#26c97a' : '#e8443a';
+  const dir = val >= 0 ? '▲' : '▼';
+  return `<span style="font-family:var(--font-mono);color:${color}">${dir} ${Math.abs(val).toFixed(2)}%</span>`;
+}
+
+const sectorLabel = {
+  tech:'科技', storage:'存储芯片', defense:'军工', space:'航天',
+  robot:'机器人', energy:'能源', metals:'稀土', precious:'贵金属', fintech:'金融科技'
+};
+
+function maHtml(price, ma) {
+  if (!ma || ma <= 0) return `<span style="color:var(--text3);font-family:var(--font-mono);font-size:11px">—</span>`;
+  const diff = ((price - ma) / ma * 100);
+  const color = diff >= 0 ? 'var(--green)' : 'var(--red)';
+  const arrow = diff >= 0 ? '▲' : '▼';
+  return `<span style="font-family:var(--font-mono);font-size:11px">
+    <span style="color:var(--text2)">$${ma.toFixed(2)}</span>
+    <span style="color:${color};font-size:10px;margin-left:3px">${arrow}${Math.abs(diff).toFixed(1)}%</span>
+  </span>`;
+}
+
+function renderTable() {
+  let filtered = currentFilter === 'all' ? stocks : stocks.filter(s => s.sector === currentFilter);
+  filtered = [...filtered].sort((a,b) => sortDir * (a[sortKey] > b[sortKey] ? 1 : -1));
+  document.getElementById('table-count').textContent = filtered.length + ' 项目';
+  document.getElementById('stockBody').innerHTML = filtered.map(s => {
+    const weekVal = s.changePct !== undefined ? s.changePct : s.week;
+    const changeTag = s.change !== undefined
+      ? `<span style="font-family:var(--font-mono);font-size:11px;color:var(--text3);margin-left:4px">${s.change >= 0 ? '+' : ''}${s.change.toFixed(2)}</span>`
+      : '';
+    const safeSym = s.sym.replace(/'/g, "\\'");
+    return `<tr>
+      <td class="sym">${s.sym}</td>
+      <td>${s.name}</td>
+      <td class="price">$${s.price.toFixed(2)}</td>
+      <td>${sparkHtml(weekVal)}${changeTag}</td>
+      <td>${sparkHtml(s.month)}</td>
+      <td>${maHtml(s.price, s.ma20)}</td>
+      <td>${maHtml(s.price, s.ma30)}</td>
+      <td>${maHtml(s.price, s.ma90)}</td>
+      <td>${maHtml(s.price, s.ma180)}</td>
+      <td><span class="sector">${sectorLabel[s.sector]||s.sector}</span></td>
+      <td contenteditable="true" spellcheck="false"
+        onblur="updateStockField('${safeSym}','insight',this.textContent)"
+        style="color:var(--text2);font-size:12px;max-width:140px;outline:none;cursor:text">${s.insight||''}</td>
+      <td contenteditable="true" spellcheck="false"
+        onblur="updateStockField('${safeSym}','risk',this.textContent)"
+        style="color:var(--red);font-size:12px;max-width:140px;outline:none;cursor:text">${s.risk||''}</td>
+      <td><button onclick="removeStock('${safeSym}')"
+        style="background:none;border:none;color:var(--text3);cursor:pointer;font-size:11px;padding:0 4px"
+        onmouseover="this.style.color='var(--red)'" onmouseout="this.style.color='var(--text3)'">✕</button></td>
+    </tr>`;
+  }).join('');
+}
+
+function updateStockField(sym, field, value) {
+  const s = stocks.find(s => s.sym === sym);
+  if (s) s[field] = value;
+}
+
+function filterSector(sector, btn) {
+  document.querySelectorAll('#holdings-chips .chip').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  currentFilter = sector;
+  renderTable();
+}
+
+function removeStock(sym) {
+  if (confirm(`确认删除 ${sym}？`)) {
+    const idx = stocks.findIndex(s => s.sym === sym);
+    if (idx > -1) stocks.splice(idx, 1);
+    renderTable();
+  }
+}
+
+function addStock() {
+  const sym = prompt('输入股票代码（如 NVDA）：');
+  if (!sym) return;
+  const name = prompt('输入股票名称（如 英伟达）：') || sym;
+  const sector = prompt('输入板块（tech/energy/storage/defense/space/robot/metals/precious/fintech）：') || 'tech';
+  stocks.push({ sym: sym.toUpperCase(), name, price: 0, week: 0, month: 0, sector, insight: '', risk: '' });
+  renderTable();
+  // Try to fetch live price
+  const s = stocks[stocks.length - 1];
+  fetch(`https://finnhub.io/api/v1/quote?symbol=${s.sym}&token=${FINNHUB_KEY}`)
+    .then(r => r.json()).then(q => {
+      if (q && q.c > 0) { s.price = q.c; s.week = q.dp||0; s.change = q.d; s.changePct = q.dp; renderTable(); }
+    }).catch(() => {});
+}
+
+function sortTable(key) {
+  if (sortKey === key) sortDir *= -1;
+  else { sortKey = key; sortDir = -1; }
+  renderTable();
+}
+
+// ============================================================
+// LIVE NEWS — Finnhub
+// ============================================================
+let activeAiIdx = null;
+let activeGeoIdx = null;
+let aiNewsData = [];
+let geoNewsData = [];
+
+function switchNewsTab(tab) {
+  // Only affect news tabs and news panes, not discussion tabs
+  ['ainews','geo','calendar'].forEach(t => {
+    const btn = document.getElementById('tab-' + t);
+    const pane = document.getElementById('pane-' + t);
+    if (btn) btn.classList.remove('active');
+    if (pane) pane.style.display = 'none';
+  });
+  const activeBtn = document.getElementById('tab-' + tab);
+  const activePane = document.getElementById('pane-' + tab);
+  if (activeBtn) activeBtn.classList.add('active');
+  if (activePane) activePane.style.display = (tab === 'ainews' || tab === 'geo') ? 'grid' : 'block';
+}
+
+// ============================================================
+// 讨论主题 — Dynamic Tab System
+// ============================================================
+const defaultDTabs = [
+  { id:1, title:'1、下周整体预测与个股机会（能源/科技/金属等）' },
+  { id:2, title:'2、行业波动预测（能源/科技/金属等）' },
+  { id:3, title:'3、潜在技术进步' },
+  { id:4, title:'4、操作方法建议' },
+];
+
+let dTabs = defaultDTabs.map(t => ({ ...t }));
+let activeDTab = 1;
+let dTabCounter = 5;
+
+function renderDTabs() {
+  const bar = document.getElementById('dtab-bar');
+  const panes = document.getElementById('dtab-panes');
+
+  // Render tab buttons
+  bar.innerHTML = dTabs.map(t => `
+    <div style="display:flex;align-items:stretch;position:relative" class="dtab-wrap">
+      <button id="dtab-btn-${t.id}" class="news-tab${activeDTab===t.id?' active':''}"
+        onclick="switchDTab(${t.id})"
+        style="padding-right:28px">
+        <span contenteditable="true" spellcheck="false"
+          onblur="renameDTab(${t.id},this.textContent)"
+          onclick="event.stopPropagation()"
+          style="outline:none;cursor:text">${t.title}</span>
+      </button>
+      <button onclick="deleteDTab(${t.id})"
+        title="删除此主题"
+        style="position:absolute;right:4px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--text3);cursor:pointer;font-size:11px;padding:2px 4px;line-height:1;opacity:0.5;transition:opacity 0.15s"
+        onmouseover="this.style.opacity='1';this.style.color='var(--red)'"
+        onmouseout="this.style.opacity='0.5';this.style.color='var(--text3)'">✕</button>
+    </div>`).join('');
+
+  // Render pane for active tab only
+  const activeTab = dTabs.find(t => t.id === activeDTab);
+  if (!activeTab) return;
+  panes.innerHTML = `
+    <div style="padding:16px 20px;min-height:200px">
+      <div style="font-family:var(--font-mono);font-size:10px;color:var(--green);margin-bottom:10px">✎ 点击内容可直接编辑</div>
+      <div id="dpane-content-${activeTab.id}"
+        contenteditable="true" spellcheck="false"
+        style="font-size:13px;color:var(--text);line-height:2.2;outline:none;min-height:160px"
+        onblur="saveDContent(${activeTab.id},this.innerHTML)">${activeTab.content || getDefaultContent(activeTab.id)}</div>
+    </div>`;
+}
+
+function getDefaultContent(id) {
+  const defaults = {
+    1:`看好什么股票？1-3个？短期？中期？长期？为什么看好？基本面是什么？科技进步？`,
+    2:`什么行业看好？原因理由？`,
+    3:`▸ 点击此处输入潜在技术进步讨论内容...`,
+    4:`▸ 点击此处输入操作方法建议...`,
+  };
+  return defaults[id] || '▸ 点击此处开始输入讨论内容...';
+}
+
+function saveDContent(id, html) {
+  const t = dTabs.find(t => t.id === id);
+  if (t) t.content = html;
+}
+
+function switchDTab(id) {
+  // Save current content before switching
+  const currentContent = document.getElementById('dpane-content-' + activeDTab);
+  if (currentContent) saveDContent(activeDTab, currentContent.innerHTML);
+  activeDTab = id;
+  renderDTabs();
+}
+
+function renameDTab(id, newTitle) {
+  const t = dTabs.find(t => t.id === id);
+  if (t) t.title = newTitle.trim() || t.title;
+}
+
+function addDTab() {
+  const num = dTabCounter++;
+  const romanNums = ['一','二','三','四','五','六','七','八','九','十','十一','十二'];
+  const idx = dTabs.length;
+  const prefix = idx < romanNums.length ? romanNums[idx] + '、' : (idx+1) + '、';
+  dTabs.push({ id: num, title: prefix + '新主题', content: '' });
+  // Save current before switching
+  const currentContent = document.getElementById('dpane-content-' + activeDTab);
+  if (currentContent) saveDContent(activeDTab, currentContent.innerHTML);
+  activeDTab = num;
+  renderDTabs();
+}
+
+function deleteDTab(id) {
+  if (dTabs.length <= 1) return; // keep at least one
+  const idx = dTabs.findIndex(t => t.id === id);
+  dTabs.splice(idx, 1);
+  if (activeDTab === id) {
+    activeDTab = dTabs[Math.max(0, idx - 1)].id;
+  }
+  renderDTabs();
+}
+
+function renderNewsPane(items, listId, detailId, activeIdx, onClickFn) {
+  const list = document.getElementById(listId);
+  if (!items.length) {
+    list.innerHTML = '<div style="font-family:var(--font-mono);font-size:11px;color:var(--text3);padding:20px;text-align:center">暂无新闻数据</div>';
+    return;
+  }
+  list.innerHTML = items.map((n, i) => `
+    <div class="live-news-item${activeIdx === i ? ' active' : ''}" onclick="${onClickFn}(${i})">
+      <div class="live-news-headline">${n.headline}</div>
+      <div class="live-news-meta">${n.source} · ${n.timeStr}</div>
+    </div>`).join('');
+
+  const detail = document.getElementById(detailId);
+  if (activeIdx !== null && items[activeIdx]) {
+    const n = items[activeIdx];
+    detail.innerHTML = `
+      <div style="font-family:var(--font-mono);font-size:10px;color:var(--amber);margin-bottom:8px">${n.source} · ${n.timeStr}</div>
+      <div style="font-size:14px;color:var(--text);font-weight:600;margin-bottom:10px;line-height:1.5">${n.headline}</div>
+      <div style="font-size:12px;color:var(--text2);line-height:1.8">${n.summary}</div>
+      ${n.url ? `<a href="${n.url}" target="_blank" style="display:inline-block;margin-top:12px;font-family:var(--font-mono);font-size:10px;color:var(--blue);text-decoration:none">→ 阅读原文</a>` : ''}`;
+  }
+}
+
+function clickAiNews(i) {
+  activeAiIdx = activeAiIdx === i ? null : i;
+  renderNewsPane(aiNewsData, 'ainews-list', 'ainews-detail', activeAiIdx, 'clickAiNews');
+}
+
+function clickGeoNews(i) {
+  activeGeoIdx = activeGeoIdx === i ? null : i;
+  renderNewsPane(geoNewsData, 'geo-list', 'geo-detail', activeGeoIdx, 'clickGeoNews');
+}
+
+function formatNewsTime(ts) {
+  const d = new Date(ts * 1000);
+  return d.toLocaleDateString('zh-CN', {month:'numeric', day:'numeric'}) + ' ' +
+         d.toLocaleTimeString('zh-CN', {hour:'2-digit', minute:'2-digit'});
+}
+
+async function fetchLiveNews() {
+  const dot = document.getElementById('news-live-dot');
+  const status = document.getElementById('news-live-status');
+  dot.style.background = 'var(--amber)';
+  status.textContent = '正在拉取新闻...';
+
+  try {
+    // AI & Tech news — pull from key AI/tech companies for focused results
+    const aiSymbols = ['NVDA','GOOG','MSFT','META','AAPL','AMD','TSLA','AMZN'];
+    const aiResults = [];
+    const seen = new Set();
+
+    for (const sym of aiSymbols.slice(0, 4)) {
+      try {
+        const r = await fetch(`https://finnhub.io/api/v1/company-news?symbol=${sym}&from=${getDateStr(-7)}&to=${getDateStr(0)}&token=${FINNHUB_KEY}`);
+        const data = await r.json();
+        for (const n of (data || []).slice(0, 6)) {
+          if (!seen.has(n.headline)) {
+            seen.add(n.headline);
+            aiResults.push({ headline: n.headline, summary: n.summary || '暂无摘要', source: n.source, url: n.url, timeStr: formatNewsTime(n.datetime) });
+          }
+        }
+      } catch(e) {}
+    }
+    // Sort by most recent
+    aiNewsData = aiResults.sort((a,b) => b.timeStr.localeCompare(a.timeStr)).slice(0, 25);
+
+    // Geopolitical news — pull general, filter to macro/political keywords
+    const geoKeywords = ['tariff','sanction','war','conflict','china','russia','fed','rate','inflation','opec','oil','nato','taiwan','election','policy','trade','geopolit','military','iran','ukraine','middle east','关税','制裁','地缘','美联储','通胀','利率','贸易'];
+    const geoRes = await fetch(`https://finnhub.io/api/v1/news?category=general&token=${FINNHUB_KEY}`);
+    const geoRaw = await geoRes.json();
+    const geoFiltered = (geoRaw || []).filter(n => {
+      const text = (n.headline + ' ' + (n.summary||'')).toLowerCase();
+      return geoKeywords.some(kw => text.includes(kw));
+    });
+    // If filtered is too few, pad with remaining general news
+    const geoAll = geoFiltered.length >= 8 ? geoFiltered : (geoRaw || []);
+    geoNewsData = geoAll.slice(0, 25).map(n => ({
+      headline: n.headline,
+      summary: n.summary || '暂无摘要',
+      source: n.source,
+      url: n.url,
+      timeStr: formatNewsTime(n.datetime)
+    }));
+
+    activeAiIdx = null; activeGeoIdx = null;
+    renderNewsPane(aiNewsData, 'ainews-list', 'ainews-detail', null, 'clickAiNews');
+    renderNewsPane(geoNewsData, 'geo-list', 'geo-detail', null, 'clickGeoNews');
+
+    dot.style.background = 'var(--green)';
+    status.textContent = `AI ${aiNewsData.length}条 · 地缘 ${geoNewsData.length}条`;
+    document.getElementById('news-updated').textContent =
+      new Date().toLocaleTimeString('zh-CN', {hour:'2-digit', minute:'2-digit'});
+  } catch(e) {
+    dot.style.background = 'var(--red)';
+    status.textContent = '新闻加载失败';
+  }
+}
+
+function getDateStr(offsetDays) {
+  const d = new Date();
+  d.setDate(d.getDate() + offsetDays);
+  return d.toISOString().slice(0, 10);
+}
+
+// ============================================================
+// KEY EVENTS CALENDAR — 财报 + 重大会议 + 加密大会
+// ============================================================
+
+// Manual curated events — update weekly
+const manualEvents = [
+  { date:'2026-03-24', type:'earnings', label:'MU 美光财报', detail:'预期EPS $1.44，存储芯片需求是关键', impact:'high', tickers:['MU'] },
+  { date:'2026-03-25', type:'earnings', label:'ORCL 甲骨文财报', detail:'云业务增速与AI合同是焦点', impact:'medium', tickers:['ORCL'] },
+  { date:'2026-03-25', type:'fed', label:'美联储会议纪要发布', detail:'关注对2026年降息路径的表述，高利率持续预期', impact:'high', tickers:['QQQ','TLT'] },
+  { date:'2026-03-26', type:'earnings', label:'LULU / NKE 消费股财报', detail:'消费韧性指标，影响零售情绪', impact:'medium', tickers:['NKE'] },
+  { date:'2026-03-27', type:'macro', label:'PCE 通胀数据', detail:'美联储最重视的通胀指标，预期同比+2.8%', impact:'high', tickers:['SPY','TLT'] },
+  { date:'2026-03-28', type:'crypto', label:'OTC 加密货币大会', detail:'比特币机构采购、稳定币监管框架讨论，ARKW/BTC受益', impact:'medium', tickers:['ARKW','HOOD'] },
+  { date:'2026-03-28', type:'macro', label:'非农就业数据', detail:'预期新增18.5万，失业率4.0%', impact:'high', tickers:['SPY','DXY'] },
+  { date:'2026-04-01', type:'earnings', label:'HOOD Robinhood 投资者日', detail:'加密交易量与产品线扩张', impact:'medium', tickers:['HOOD'] },
+  { date:'2026-04-02', type:'policy', label:'特朗普关税政策宣布截止日', detail:'"对等关税" 细则落地，影响科技/能源供应链', impact:'high', tickers:['XLE','NVDA','ASML'] },
+];
+
+const typeConfig = {
+  earnings: { icon:'📊', label:'财报',   color:'var(--blue)',   impact:'high' },
+  fed:      { icon:'🏦', label:'美联储', color:'var(--red)',    impact:'high' },
+  crypto:   { icon:'₿',  label:'加密',   color:'var(--purple)', impact:'medium' },
+  macro:    { icon:'📈', label:'宏观数据',color:'var(--amber)', impact:'high' },
+  policy:   { icon:'⚖️', label:'政策',   color:'var(--cyan)',  impact:'medium' },
+};
+
+async function fetchCalendar() {
+  const listEl = document.getElementById('calendar-list');
+
+  // Also try to pull Finnhub earnings for next 2 weeks
+  let earningsFromApi = [];
+  try {
+    const today = new Date();
+    const from = today.toISOString().slice(0,10);
+    const to = new Date(today.getTime() + 14*24*60*60*1000).toISOString().slice(0,10);
+    const res = await fetch(`https://finnhub.io/api/v1/calendar/earnings?from=${from}&to=${to}&token=${FINNHUB_KEY}`);
+    const data = await res.json();
+    const relevant = (data.earningsCalendar || []).filter(e =>
+      stocks.some(s => s.sym === e.symbol)
+    );
+    earningsFromApi = relevant.map(e => ({
+      date: e.date,
+      type: 'earnings',
+      label: `${e.symbol} 财报`,
+      detail: `预期EPS: ${e.epsEstimate ?? '—'} | 预期营收: ${e.revenueEstimate ? '$'+e.revenueEstimate : '—'}`,
+      impact: 'high',
+      tickers: [e.symbol]
+    }));
+  } catch(e) { /* silently skip */ }
+
+  // Merge manual + API, deduplicate by label, sort by date
+  const allEvents = [...manualEvents, ...earningsFromApi]
+    .reduce((acc, e) => {
+      if (!acc.find(x => x.label === e.label)) acc.push(e);
+      return acc;
+    }, [])
+    .sort((a,b) => a.date.localeCompare(b.date));
+
+  listEl.innerHTML = allEvents.map(e => {
+    const cfg = typeConfig[e.type] || typeConfig.macro;
+    const d = new Date(e.date + 'T12:00:00');
+    const dateStr = d.toLocaleDateString('zh-CN', {month:'numeric', day:'numeric', weekday:'short'});
+    const impactCls = e.impact === 'high' ? 'high' : 'medium';
+    const tickerTags = (e.tickers||[]).map(t =>
+      `<span style="font-family:var(--font-mono);font-size:10px;background:var(--bg4);color:var(--amber);padding:1px 5px;border-radius:2px;margin-right:3px">${t}</span>`
+    ).join('');
+    return `<div class="cal-event" style="align-items:flex-start">
+      <div class="cal-date" style="min-width:90px">
+        <div style="color:var(--text3);font-size:10px">${dateStr}</div>
+      </div>
+      <div style="flex:1">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
+          <span style="font-size:14px">${cfg.icon}</span>
+          <span style="font-size:13px;color:var(--text);font-weight:600">${e.label}</span>
+          <span class="cal-impact ${impactCls}">${e.impact==='high'?'高影响':'中影响'}</span>
+          <span style="font-family:var(--font-mono);font-size:10px;color:${cfg.color};background:rgba(0,0,0,0.3);padding:1px 6px;border-radius:2px">${cfg.label}</span>
+        </div>
+        <div style="font-size:12px;color:var(--text2);margin-bottom:5px">${e.detail}</div>
+        <div>${tickerTags}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function updateNewsTime() {
+  // kept for compat
+}
+
+function simulateNewsRefresh() {
+  // kept for compat
+}
+
+// ============================================================
+// MEMBER CONSENSUS
+// ============================================================
+let memberData = [...memberConsensus];
+
+function renderConsensus() {
+  const colors = { '谨慎':'var(--red)', '中立':'var(--amber)', '乐观':'var(--green)' };
+  document.getElementById('member-consensus').innerHTML = memberData.map((m, i) => `
+    <div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--border)">
+      <span contenteditable="true" spellcheck="false" onblur="updateMember(${i},'name',this.textContent)"
+        style="font-family:var(--font-mono);font-size:13px;color:var(--amber);min-width:60px;outline:none;cursor:text">${m.name}</span>
+      <select onchange="updateMember(${i},'view',this.value)"
+        style="font-family:var(--font-mono);font-size:12px;background:var(--bg3);border:1px solid var(--border2);color:${colors[m.view]||'var(--text2)'};padding:1px 4px;cursor:pointer">
+        <option value="谨慎" ${m.view==='谨慎'?'selected':''}>谨慎</option>
+        <option value="中立" ${m.view==='中立'?'selected':''}>中立</option>
+        <option value="乐观" ${m.view==='乐观'?'selected':''}>乐观</option>
+      </select>
+      <span contenteditable="true" spellcheck="false" onblur="updateMember(${i},'detail',this.textContent)"
+        style="font-family:var(--font-mono);font-size:12px;color:var(--text3);flex:1;outline:none;cursor:text">${m.detail}</span>
+      <button onclick="removeMember(${i})" style="background:none;border:none;color:var(--text3);cursor:pointer;font-size:12px;padding:0 4px">✕</button>
+    </div>`).join('');
+}
+
+function updateMember(i, key, val) {
+  memberData[i][key] = val.trim();
+  renderConsensus();
+}
+
+function addMember() {
+  memberData.push({ name:'新成员', view:'中立', detail:'点击编辑备注' });
+  renderConsensus();
+}
+
+function removeMember(i) {
+  memberData.splice(i, 1);
+  renderConsensus();
+}
+
+// ============================================================
+// AUTO REFRESH NEWS (simulate every 5 min)
+// ============================================================
+function simulateNewsRefresh() {
+  updateNewsTime();
+  // In production: fetch from NewsAPI / RSS here
+}
+simulateNewsRefresh();
+setInterval(simulateNewsRefresh, 5 * 60 * 1000);
+
+// ============================================================
+// FINNHUB LIVE DATA
+// ============================================================
+const FINNHUB_KEY = 'd6553d1r01qqbln5u2i0d6553d1r01qqbln5u2ig';
+
+// Symbols that Finnhub supports (skip OTC/non-US like JFIN, ARE, COPPER)
+const SUPPORTED_SYMS = stocks.map(s => s.sym);
+
+async function fetchQuote(sym) {
+  const url = `https://finnhub.io/api/v1/quote?symbol=${sym}&token=${FINNHUB_KEY}`;
+  const res = await fetch(url);
+  const d = await res.json();
+  return d;
+}
+
+async function fetchAllQuotes() {
+  const dot = document.getElementById('live-dot');
+  const status = document.getElementById('live-status');
+  dot.style.background = 'var(--amber)';
+  status.textContent = '正在拉取实时数据...';
+
+  let successCount = 0;
+
+  // Fetch in batches of 5 to avoid rate limit
+  for (let i = 0; i < SUPPORTED_SYMS.length; i += 5) {
+    const batch = SUPPORTED_SYMS.slice(i, i + 5);
+    await Promise.all(batch.map(async sym => {
+      try {
+        const q = await fetchQuote(sym);
+        // q.c = current price, q.d = change, q.dp = % change, q.pc = prev close
+        if (q && q.c && q.c > 0) {
+          const stock = stocks.find(s => s.sym === sym);
+          if (stock) {
+            stock.price = q.c;
+            stock.week = q.dp || stock.week; // % change (daily as proxy)
+            stock.prevClose = q.pc;
+            stock.change = q.d;
+            stock.changePct = q.dp;
+            successCount++;
+          }
+        }
+      } catch(e) { /* skip failed */ }
+    }));
+    // Small delay between batches to respect rate limit
+    if (i + 5 < SUPPORTED_SYMS.length) await new Promise(r => setTimeout(r, 300));
+  }
+
+  const now = new Date();
+  const timeStr = now.toLocaleTimeString('zh-CN', {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+  dot.style.background = successCount > 0 ? 'var(--green)' : 'var(--red)';
+  status.textContent = successCount > 0
+    ? `✓ 实时数据 (${successCount}/${SUPPORTED_SYMS.length} 支)`
+    : '⚠ 数据加载失败，显示参考价格';
+  document.getElementById('live-updated').textContent = `更新于 ${timeStr}`;
+
+  renderTable();
+}
+
+// ============================================================
+// MOVING AVERAGES — Yahoo Finance (免费，无需API key)
+// ============================================================
+function calcMA(closes, period) {
+  if (!closes || closes.length < period) return null;
+  const slice = closes.slice(-period);
+  return slice.reduce((a, b) => a + b, 0) / period;
+}
+
+async function fetchMAForSym(sym) {
+  // Yahoo Finance chart API — 6 months of daily data, no key needed
+  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${sym}?interval=1d&range=9mo`;
+  try {
+    const res = await fetch(url);
+    const d = await res.json();
+    const closes = d?.chart?.result?.[0]?.indicators?.quote?.[0]?.close;
+    if (!closes || closes.length < 20) return null;
+    // Filter out null values
+    const clean = closes.filter(v => v != null);
+    if (clean.length < 20) return null;
+    return {
+      ma20:  calcMA(clean, 20),
+      ma30:  calcMA(clean, 30),
+      ma90:  clean.length >= 90  ? calcMA(clean, 90)  : null,
+      ma180: clean.length >= 180 ? calcMA(clean, 180) : null,
+    };
+  } catch(e) { return null; }
+}
+
+async function fetchAllMA() {
+  const status = document.getElementById('live-status');
+  status.textContent = '正在加载均线数据...';
+  let loaded = 0;
+  // Fetch in batches of 4
+  for (let i = 0; i < SUPPORTED_SYMS.length; i += 4) {
+    const batch = SUPPORTED_SYMS.slice(i, i + 4);
+    await Promise.all(batch.map(async sym => {
+      const ma = await fetchMAForSym(sym);
+      if (ma) {
+        const stock = stocks.find(s => s.sym === sym);
+        if (stock) { Object.assign(stock, ma); loaded++; }
+      }
+    }));
+    if (i + 4 < SUPPORTED_SYMS.length) await new Promise(r => setTimeout(r, 200));
+  }
+  status.textContent = loaded > 0 ? `✓ 实时 + 均线已加载 (${loaded}支)` : '✓ 实时数据已加载';
+  renderTable();
+}
+function showColDel(th) {
+  const btn = th.querySelector('.col-del-btn');
+  if (btn) btn.style.display = 'inline-block';
+}
+function hideColDel(th) {
+  const btn = th.querySelector('.col-del-btn');
+  if (btn) btn.style.display = 'none';
+}
+
+function deleteTrackerCol(btn) {
+  const th = btn.closest('th');
+  const headRow = document.getElementById('trackerHeadRow');
+  const allThs = Array.from(headRow.children);
+  const colIdx = allThs.indexOf(th);
+  if (colIdx < 0) return;
+  // Don't delete if only 1 data col left (plus the row-delete col)
+  const dataCols = allThs.filter(t => t !== headRow.lastElementChild).length;
+  if (dataCols <= 1) { showToast('⚠ 至少保留一列', 'var(--amber)'); return; }
+  // Remove header
+  th.remove();
+  // Remove same index cell from each body row
+  document.querySelectorAll('#trackerBody tr').forEach(tr => {
+    const cells = Array.from(tr.children);
+    if (cells[colIdx]) cells[colIdx].remove();
+  });
+}
+
+function initTracker() {
+  const body = document.getElementById('trackerBody');
+  if (!body) return;
+  body.innerHTML = '';
+  for (let i = 0; i < 3; i++) addTrackerRow(false);
+}
+
+function addTrackerRow(focus=true) {
+  const body = document.getElementById('trackerBody');
+  if (!body) return;
+  const headRow = document.getElementById('trackerHeadRow');
+  // Count data columns (all th except last delete-col)
+  const colCount = headRow ? headRow.children.length - 1 : 4;
+  const tr = document.createElement('tr');
+  tr.innerHTML = Array.from({length: colCount}, () =>
+    `<td contenteditable="true" spellcheck="false" style="color:var(--text2);font-size:13px;outline:none;cursor:text;min-width:80px;padding:6px 8px"></td>`
+  ).join('') +
+  `<td><button onclick="this.closest('tr').remove()" style="background:none;border:none;color:var(--text3);cursor:pointer;font-size:11px;padding:0 4px" onmouseover="this.style.color='var(--red)'" onmouseout="this.style.color='var(--text3)'">✕</button></td>`;
+  body.appendChild(tr);
+  if (focus) tr.querySelector('td').focus();
+}
+
+function addTrackerCol() {
+  const headRow = document.getElementById('trackerHeadRow');
+  if (!headRow) return;
+  const th = document.createElement('th');
+  th.style.cssText = 'position:relative;min-width:100px';
+  th.setAttribute('onmouseenter', 'showColDel(this)');
+  th.setAttribute('onmouseleave', 'hideColDel(this)');
+  th.innerHTML = `<span contenteditable="true" spellcheck="false" style="outline:none">新列</span>
+    <button class="col-del-btn" onclick="deleteTrackerCol(this)" title="删除此列">✕</button>`;
+  headRow.insertBefore(th, headRow.lastElementChild);
+  // Add empty cell to each existing body row
+  document.querySelectorAll('#trackerBody tr').forEach(tr => {
+    const td = document.createElement('td');
+    td.contentEditable = 'true';
+    td.spellcheck = false;
+    td.style.cssText = 'color:var(--text2);font-size:13px;outline:none;cursor:text;min-width:80px;padding:6px 8px';
+    tr.insertBefore(td, tr.lastElementChild);
+  });
+  // Focus the new header
+  th.querySelector('span').focus();
+}
+
+// ============================================================
+// PANEL NAVIGATION
+// ============================================================
+function showPanel(panel) {
+  document.querySelectorAll('.terminal-nav button').forEach(b => b.classList.remove('active'));
+  document.querySelector(`.terminal-nav button[onclick="showPanel('${panel}')"]`).classList.add('active');
+}
+
+// ============================================================
+// TOAST NOTIFICATION
+// ============================================================
+function showToast(msg, color='var(--green)', duration=2500) {
+  const t = document.getElementById('toast');
+  if (!t) return;
+  t.textContent = msg;
+  t.style.borderColor = color;
+  t.style.color = color;
+  t.classList.add('show');
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.remove('show'), duration);
+}
+
+// ============================================================
+// FIREBASE — 云端同步函数
+// ============================================================
+
+// Collect all editable state into one object
+function collectState() {
+  // KPI values
+  const kpiCards = document.querySelectorAll('.kpi-card');
+  const kpi = {};
+  kpiCards.forEach((card, i) => {
+    const val = card.querySelector('.kpi-value');
+    const sub = card.querySelector('.kpi-sub');
+    if (val) kpi['val_' + i] = val.innerHTML;
+    if (sub) kpi['sub_' + i] = sub.innerHTML;
+  });
+
+  // Market overview editable fields
+  const overviewFields = document.querySelectorAll('#market-overview [contenteditable]');
+  const overview = Array.from(overviewFields).map(el => el.innerHTML);
+
+  // Weekly notes
+  const weeklyNotes = document.getElementById('weekly-notes');
+
+  // Member consensus
+  const members = memberData.map(m => ({ ...m }));
+
+  // Discussion tabs — save current pane content first
+  const currentContent = document.getElementById('dpane-content-' + activeDTab);
+  if (currentContent) saveDContent(activeDTab, currentContent.innerHTML);
+  const tabs = dTabs.map(t => ({ id: t.id, title: t.title, content: t.content || '' }));
+
+  // Stocks insight + risk (user-edited fields only)
+  const stocksEdits = stocks.map(s => ({ sym: s.sym, insight: s.insight || '', risk: s.risk || '' }));
+
+  // Custom tracker table — flatten rows to avoid nested arrays
+  const trackerTitle = document.querySelector('#trackerTable')?.closest('.panel')?.querySelector('.panel-title')?.textContent || '📋 自定义追踪表';
+  const trackerHeadRow = document.getElementById('trackerHeadRow');
+  const trackerHeaders = trackerHeadRow
+    ? Array.from(trackerHeadRow.children).slice(0, -1).map(th => {
+        const span = th.querySelector('span');
+        return span ? span.textContent : th.textContent;
+      })
+    : [];
+  // Firestore doesn't support nested arrays — store each row as an object with indexed keys
+  const trackerRowsRaw = Array.from(document.querySelectorAll('#trackerBody tr')).map(tr =>
+    Array.from(tr.querySelectorAll('td[contenteditable]')).map(td => td.textContent)
+  );
+  // Convert to flat array of objects: [{c0:'val', c1:'val', ...}, ...]
+  const trackerRowsFlat = trackerRowsRaw.map(row => {
+    const obj = {};
+    row.forEach((cell, i) => { obj['c' + i] = cell; });
+    return obj;
+  });
+
+  return {
+    savedAt: new Date().toISOString(),
+    kpi, overview,
+    weeklyNotes: weeklyNotes ? weeklyNotes.innerHTML : '',
+    members, tabs, activeDTab, dTabCounter,
+    stocksEdits,
+    trackerTitle, trackerHeaders, trackerRows: trackerRowsFlat
+  };
+}
+
+// Apply loaded state back to DOM — only overwrite if data actually exists
+function applyState(state) {
+  if (!state) return;
+
+  // KPI — only apply if value is non-empty string
+  if (state.kpi) {
+    const kpiCards = document.querySelectorAll('.kpi-card');
+    kpiCards.forEach((card, i) => {
+      const val = card.querySelector('.kpi-value');
+      const sub = card.querySelector('.kpi-sub');
+      if (val && state.kpi['val_' + i]) val.innerHTML = state.kpi['val_' + i];
+      if (sub && state.kpi['sub_' + i]) sub.innerHTML = state.kpi['sub_' + i];
+    });
+  }
+
+  // Weekly notes — only if non-empty
+  if (state.weeklyNotes && state.weeklyNotes.trim()) {
+    const wn = document.getElementById('weekly-notes');
+    if (wn) wn.innerHTML = state.weeklyNotes;
+  }
+
+  // Member consensus — only if has entries
+  if (state.members && state.members.length > 0) {
+    memberData = state.members;
+    renderConsensus();
+  }
+
+  // Discussion tabs — only if has tabs with content
+  if (state.tabs && state.tabs.length > 0) {
+    dTabs = state.tabs;
+    dTabCounter = state.dTabCounter || (Math.max(...state.tabs.map(t => t.id)) + 1);
+    activeDTab = state.activeDTab || state.tabs[0].id;
+    renderDTabs();
+  }
+
+  // Market overview — only if has non-empty entries
+  if (state.overview && state.overview.some(v => v && v.trim())) {
+    const overviewFields = document.querySelectorAll('#market-overview [contenteditable]');
+    overviewFields.forEach((el, i) => {
+      if (state.overview[i] && state.overview[i].trim()) el.innerHTML = state.overview[i];
+    });
+  }
+
+  // Stocks insight + risk — only apply non-empty edits
+  if (state.stocksEdits && state.stocksEdits.length > 0) {
+    state.stocksEdits.forEach(edit => {
+      const s = stocks.find(s => s.sym === edit.sym);
+      if (s) {
+        if (edit.insight !== undefined) s.insight = edit.insight;
+        if (edit.risk !== undefined) s.risk = edit.risk;
+      }
+    });
+    renderTable();
+  }
+
+  // Custom tracker — only restore if has actual rows
+  if (state.trackerHeaders && state.trackerHeaders.length > 0 && state.trackerRows) {
+    const headRow = document.getElementById('trackerHeadRow');
+    if (headRow) {
+      const deleteBtn = headRow.lastElementChild;
+      while (headRow.children.length > 1) headRow.removeChild(headRow.firstElementChild);
+      state.trackerHeaders.forEach(txt => {
+        const th = document.createElement('th');
+        th.style.cssText = 'position:relative;min-width:100px';
+        th.setAttribute('onmouseenter', 'showColDel(this)');
+        th.setAttribute('onmouseleave', 'hideColDel(this)');
+        th.innerHTML = `<span contenteditable="true" spellcheck="false" style="outline:none">${txt}</span>
+          <button class="col-del-btn" onclick="deleteTrackerCol(this)" title="删除此列">✕</button>`;
+        headRow.insertBefore(th, deleteBtn);
+      });
+    }
+    const body = document.getElementById('trackerBody');
+    if (body && state.trackerRows.length > 0) {
+      body.innerHTML = '';
+      state.trackerRows.forEach(rowObj => {
+        // Convert back from {c0:'val', c1:'val'...} to array
+        const rowData = Object.keys(rowObj).sort().map(k => rowObj[k]);
+        const tr = document.createElement('tr');
+        tr.innerHTML = rowData.map(cell =>
+          `<td contenteditable="true" spellcheck="false" style="color:var(--text2);font-size:13px;outline:none;cursor:text;min-width:80px;padding:6px 8px">${cell}</td>`
+        ).join('') +
+        `<td><button onclick="this.closest('tr').remove()" style="background:none;border:none;color:var(--text3);cursor:pointer;font-size:11px;padding:0 4px" onmouseover="this.style.color='var(--red)'" onmouseout="this.style.color='var(--text3)'">✕</button></td>`;
+        body.appendChild(tr);
+      });
+    }
+    if (state.trackerTitle) {
+      const titleEl = document.querySelector('#trackerTable')?.closest('.panel')?.querySelector('.panel-title');
+      if (titleEl) titleEl.textContent = state.trackerTitle;
+    }
+  }
+
+  // Update last-saved label
+  if (state.savedAt) {
+    const d = new Date(state.savedAt);
+    const label = d.toLocaleDateString('zh-CN', {month:'numeric', day:'numeric'}) + ' ' +
+                  d.toLocaleTimeString('zh-CN', {hour:'2-digit', minute:'2-digit'});
+    const el = document.getElementById('last-saved');
+    if (el) el.textContent = '上次保存 ' + label;
+  }
+}
+
+// Save to Firestore
+async function saveToCloud() {
+  if (!window.DOC_REF) { showToast('⚠ 云端未连接，请稍候重试', 'var(--amber)'); return; }
+  const btn = document.querySelector('.io-btn.save');
+  if (btn) { btn.textContent = '⏳ 保存中...'; btn.disabled = true; }
+  try {
+    const state = collectState();
+    await window.DOC_REF.set(state);
+    showToast('✓ 已保存到云端，所有人将看到最新内容', 'var(--green)');
+    const el = document.getElementById('last-saved');
+    if (el) el.textContent = '已保存 ' + new Date().toLocaleTimeString('zh-CN', {hour:'2-digit', minute:'2-digit'});
+  } catch(e) {
+    showToast('✗ 保存失败: ' + e.message, 'var(--red)', 4000);
+  } finally {
+    if (btn) { btn.textContent = '💾 保存同步'; btn.disabled = false; }
+  }
+}
+
+// Listen for real-time updates from Firestore
+function startRealtimeSync() {
+  if (!window.DOC_REF) return;
+  window.DOC_REF.onSnapshot(doc => {
+    if (doc.exists) {
+      applyState(doc.data());
+      const dot = document.getElementById('sync-dot');
+      if (dot) {
+        dot.style.background = 'var(--green)';
+        setTimeout(() => { dot.style.background = 'var(--text3)'; }, 1500);
+      }
+    }
+  }, err => console.warn('Firestore sync error:', err));
+}
+
+// ============================================================
+// FIREBASE INIT — runs here after all functions are defined
+// ============================================================
+try {
+  firebase.initializeApp({
+    apiKey: "AIzaSyBY48UcIFPL2ERfgFMVTspXFG38q4xmVgw",
+    authDomain: "planning-with-ai-28696.firebaseapp.com",
+    projectId: "planning-with-ai-28696",
+    storageBucket: "planning-with-ai-28696.firebasestorage.app",
+    messagingSenderId: "874099979863",
+    appId: "1:874099979863:web:3731b2194d8172a1a8d512"
+  });
+  window.db = firebase.firestore();
+  window.DOC_REF = window.db.collection('dashboard').doc('weekly');
+  startRealtimeSync();
+} catch(e) {
+  console.warn('Firebase init failed:', e);
+  showToast('⚠ 云端连接失败，本地模式运行', 'var(--amber)', 4000);
+}
+
+// ============================================================
+// INIT
+// ============================================================
+buildSectorChart('1W');
+renderTable();
+renderConsensus();
+renderDTabs();
+initTracker();
+
+// Live stock data — fetch quotes now, then MA (MA takes longer)
+fetchAllQuotes().then(() => fetchAllMA());
+setInterval(fetchAllQuotes, 60 * 1000);
+setInterval(fetchAllMA, 30 * 60 * 1000); // MA refresh every 30 min
+
+// Live news — fetch now, refresh every 5 min
+fetchLiveNews();
+fetchCalendar();
+setInterval(fetchLiveNews, 5 * 60 * 1000);
+setInterval(fetchCalendar, 15 * 60 * 1000);
+</script>
+</body>
+</html>
